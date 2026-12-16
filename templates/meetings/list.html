@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}会議・議事録{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('clock') }}会議・議事録</h1><div class="sub">{{ total }} 件</div></div>
+  <div class="actions">
+    <a class="btn" href="{{ url('/meetings.csv', view=view, committee=request.query.committee, status=request.query.status, fy=request.query.fy, q=request.query.getunicode('q')) }}">{{ icon('download') }}CSV</a>
+    {% if can_create %}<a class="btn btn-primary" href="{{ url('/meetings/new') }}">{{ icon('plus') }}会議を登録</a>{% endif %}
+  </div>
+</div>
+<form class="filters" method="get">
+  <div class="seg">
+    {% for v, l in [('upcoming', '今後'), ('past', '過去'), ('all', 'すべて')] %}
+    <a href="{{ url('/meetings', view=v, committee=request.query.committee, status=request.query.status, fy=request.query.fy) }}" class="{{ 'on' if view == v }}">{{ l }}</a>{% endfor %}
+  </div>
+  <input type="hidden" name="view" value="{{ view }}">
+  <select name="committee" data-autosubmit aria-label="委員会"><option value="">すべての委員会</option>
+    {% for c in committees %}<option value="{{ c.id }}" {{ 'selected' if request.query.committee == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="status" data-autosubmit aria-label="状態"><option value="">状態：すべて</option>
+    {% for s in statuses %}<option {{ 'selected' if request.query.status == s }}>{{ s }}</option>{% endfor %}</select>
+  <select name="fy" data-autosubmit aria-label="年度"><option value="">年度：すべて</option>
+    {% for y in fys %}<option value="{{ y }}" {{ 'selected' if request.query.fy == y|string }}>{{ y }}年度</option>{% endfor %}</select>
+  <input class="grow" type="search" name="q" value="{{ request.query.getunicode('q') or '' }}" placeholder="会議名・議題で絞り込み">
+  <button class="btn" type="submit">{{ icon('search') }}</button>
+</form>
+
+<section class="card">
+  {% if meetings %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>開催日</th><th>会議</th><th class="hide-sm">場所</th><th>状態</th><th>議事録</th><th class="hide-sm"></th></tr></thead>
+    <tbody>
+    {% for mt in meetings %}
+    <tr class="{{ 'row-done' if mt.status == '中止' }}">
+      <td class="nowrap"><strong>{{ mt.date|date('short') }}</strong><div class="small muted">{{ mt.start_time|time }}{% if mt.end_time %}〜{{ mt.end_time|time }}{% endif %}</div></td>
+      <td class="title-cell"><a href="{{ url('/meetings/%d' % mt.id) }}">{{ mt.display_title }}</a><div class="small">{{ m.committee_chip(mt.committee) }}</div></td>
+      <td class="hide-sm small">{{ mt.location }}</td>
+      <td>{{ m.meeting_status(mt.status) }}</td>
+      <td>{% if mt.status == '開催済' %}{{ m.minutes_badge(minutes.get(mt.id)) }}{% else %}<span class="faint">—</span>{% endif %}</td>
+      <td class="actions-cell hide-sm">
+        {% set mn = minutes.get(mt.id) %}
+        {% if mn and mn.status == 'approved' %}<a class="btn btn-sm btn-ghost" href="{{ url('/meetings/%d/minutes/print' % mt.id) }}" title="議事録を印刷">{{ icon('printer') }}</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ m.empty('該当する会議はありません', 'calendar') }}{% endif %}
+</section>
+{{ m.pager(page, pages, url('/meetings', view=view, committee=request.query.committee, status=request.query.status, fy=request.query.fy)) }}
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}ダッシュボード{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ current_user.name }} さん、お疲れさまです</h1>
+    <div class="sub">{{ today|date }}　／　{{ fy }}年度</div>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url('/calendar') }}">{{ icon('calendar') }}カレンダー</a>
+    {% if current_user.is_manager %}<a class="btn btn-primary" href="{{ url('/meetings/new') }}">{{ icon('plus') }}会議を登録</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid g-4 mb">
+  <a class="stat" href="{{ url('/meetings') }}"><div class="label">{{ icon('calendar') }}今後30日の会議</div><div class="value">{{ count_30 }}<small>件</small></div></a>
+  <a class="stat {{ 'is-ng' if my_overdue }}" href="{{ url('/tasks', mine=1) }}"><div class="label">{{ icon('tasks') }}自分の未完了タスク</div><div class="value">{{ my_task_count }}<small>件{% if my_overdue %}（期限切れ {{ my_overdue }}）{% endif %}</small></div></a>
+  <a class="stat {{ 'is-warn' if approvals }}" href="{{ url('/approvals') }}"><div class="label">{{ icon('shield') }}承認待ちの議事録</div><div class="value">{{ approvals|length }}<small>件</small></div></a>
+  <a class="stat {{ 'is-ng' if alerts }}" href="{{ url('/reports') }}"><div class="label">{{ icon('alert') }}開催回数の注意</div><div class="value">{{ alerts|length }}<small>委員会</small></div></a>
+</div>
+
+<div class="grid g-main">
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('clock') }}今後の会議</h2><a class="small" href="{{ url('/meetings') }}">すべて表示</a></div>
+      {% if upcoming %}
+      <ul class="list">
+        {% for mt in upcoming %}
+        <li>
+          {{ m.datebox(mt.date) }}
+          <div class="grow">
+            <a href="{{ url('/meetings/%d' % mt.id) }}"><strong>{{ mt.display_title }}</strong></a>
+            {% if mt.committee_id in mine %}<span class="badge b-brand">委員</span>{% endif %}
+            {% if mt.status == '延期' %}{{ m.meeting_status(mt.status) }}{% endif %}
+            <div class="meta">{{ m.committee_chip(mt.committee) }}　{{ icon('clock') }} {{ mt.start_time|time or '時刻未定' }}{% if mt.end_time %}〜{{ mt.end_time|time }}{% endif %}　{{ icon('pin') }} {{ mt.location or '場所未定' }}</div>
+          </div>
+          {% set du = mt.date|days_until %}
+          <span class="badge {{ 'b-warn' if du <= 3 else 'b-outline' }} nowrap">{{ '本日' if du == 0 else ('明日' if du == 1 else '%d日後' % du) }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ m.empty('予定されている会議はありません', 'calendar') }}{% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('tasks') }}自分の担当タスク</h2><a class="small" href="{{ url('/tasks', mine=1) }}">すべて表示</a></div>
+      {% if my_tasks %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>タスク</th><th class="hide-sm">委員会</th><th>期限</th><th>状態</th><th></th></tr></thead>
+        <tbody>
+        {% for t in my_tasks %}
+        <tr class="{{ 'row-' ~ t.due_state() if t.due_state() }}">
+          <td class="title-cell"><a href="{{ url('/tasks/%d' % t.id) }}">{{ t.title }}</a>{% if t.priority == '高' %} <span class="badge b-ng">高</span>{% endif %}</td>
+          <td class="hide-sm">{{ m.committee_chip(t.committee) }}</td>
+          <td>{{ m.due(t) }}</td>
+          <td>{{ m.task_status(t.status) }}</td>
+          <td class="actions-cell">
+            <form method="post" action="{{ url('/tasks/%d/status' % t.id) }}" class="inline">{{ csrf_input() }}
+              <input type="hidden" name="status" value="完了"><button class="btn btn-sm" type="submit" title="完了にする">{{ icon('check') }}完了</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}{{ m.empty('担当しているタスクはありません', 'check') }}{% endif %}
+    </section>
+
+    {% if minutes_todo %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('file') }}議事録の作成待ち</h2><span class="small muted">開催済みで未作成・下書き・差戻し</span></div>
+      <ul class="list">
+        {% for mt in minutes_todo %}
+        <li>
+          <div class="grow">
+            <a href="{{ url('/meetings/%d/minutes' % mt.id) }}"><strong>{{ mt.display_title }}</strong></a>
+            <div class="meta">{{ mt.date|date }}　{{ m.committee_chip(mt.committee) }}</div>
+          </div>
+          {{ m.minutes_badge(mt.minutes) }}
+          <a class="btn btn-sm" href="{{ url('/meetings/%d/minutes' % mt.id) }}">{{ icon('edit') }}作成</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if approvals %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('shield') }}あなたの承認待ち</h2></div>
+      <ul class="list">
+        {% for mn in approvals %}
+        <li><div class="grow"><a href="{{ url('/meetings/%d/minutes' % mn.meeting.id) }}"><strong>{{ mn.meeting.display_title }}</strong></a>
+          <div class="meta">依頼：{{ mn.submitted_by.name if mn.submitted_by }}　{{ mn.submitted_at|datetime }}</div></div></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('chart') }}{{ fy }}年度 開催回数</h2><a class="small" href="{{ url('/reports') }}">実績表</a></div>
+      {% if alerts %}
+      <ul class="list">
+        {% for r in alerts %}
+        <li><div class="grow">
+          <a href="{{ url('/committees/%d' % r.committee.id) }}">{{ r.committee.name }}</a>
+          <div class="meta">開催 {{ r.held }} / 必要 {{ r.required }} 回・予定 {{ r.planned }} 回</div>
+          <div class="bar {{ 'ng' if r.state == 'ng' else 'warn' }}" style="margin-top:.3rem"><span style="width:{{ [r.held * 100 // r.required, 100]|min }}%"></span></div>
+        </div>
+        <span class="badge {{ 'b-ng' if r.state == 'ng' else 'b-warn' }}">{{ '予定不足' if r.state == 'ng' else '遅れ気味' }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-b"><div class="alert alert-success" style="margin:0">{{ icon('check') }}<div>必要開催回数が設定された委員会は、すべて計画どおりです。</div></div></div>
+      {% endif %}
+    </section>
+
+    {% if expiring %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('user') }}任期満了が近い委員</h2></div>
+      <ul class="list">
+        {% for cm in expiring %}
+        <li><div class="grow">{{ cm.staff.name }}<div class="meta">{{ cm.committee.name }}・{{ cm.role }}</div></div>
+          <a class="small nowrap" href="{{ url('/committees/%d/members' % cm.committee.id) }}">{{ cm.term_end|date('short') }} まで</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if logs %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('history') }}最近の操作</h2>{% if current_user.is_admin %}<a class="small" href="{{ url('/admin/logs') }}">操作ログ</a>{% endif %}</div>
+      <div class="card-b">
+        <ul class="timeline">
+          {% for l in logs %}<li><div><strong>{{ l.action }}</strong> {{ l.detail }}</div><div class="t">{{ l.created_at|datetime }}・{{ l.staff_name }}</div></li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ '職員の追加' if is_new else '職員の編集' }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/staff') }}">職員・アカウント</a>{% if not is_new %}<a href="{{ url('/staff/%d' % s.id) }}">{{ s.name }}</a>{% endif %}<span>{{ '追加' if is_new else '編集' }}</span></div>
+<div class="page-head"><h1>{{ '職員の追加' if is_new else '職員の編集' }}</h1></div>
+<form method="post" class="card" autocomplete="off">{{ csrf_input() }}
+  <div class="card-h"><h2>{{ icon('user') }}基本情報</h2></div>
+  <div class="card-b"><div class="form">
+    <div class="field"><label class="req">氏名</label><input type="text" name="name" value="{{ s.name or '' }}" required></div>
+    <div class="field"><label>ふりがな</label><input type="text" name="kana" value="{{ s.kana or '' }}" placeholder="並び順に使います"></div>
+    <div class="field"><label>部署</label><select name="department_id"><option value="">（未設定）</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if s.department_id == d.id }}>{{ d.name }}</option>{% endfor %}</select>
+      <div class="help"><a href="{{ url('/departments') }}">部署を追加・編集</a></div></div>
+    <div class="field"><label>職種</label><input type="text" name="job_type" value="{{ s.job_type or '' }}" list="jobs" placeholder="医師・看護師・薬剤師…">
+      <datalist id="jobs">{% for j in ['医師','歯科医師','看護師','准看護師','薬剤師','臨床検査技師','診療放射線技師','臨床工学技士','理学療法士','作業療法士','言語聴覚士','管理栄養士','医療ソーシャルワーカー','診療情報管理士','事務','その他'] %}<option value="{{ j }}">{% endfor %}</datalist></div>
+    <div class="field"><label>役職</label><input type="text" name="position" value="{{ s.position or '' }}"></div>
+    <div class="field"><label>メールアドレス</label><input type="email" name="email" value="{{ s.email or '' }}"></div>
+    <div class="field full">
+      <label class="check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if s.is_active }}>在職（チェックを外すと退職扱い・ログイン不可。過去の出席記録は残ります）</label><br>
+      <label class="check"><input type="checkbox" name="notify_mail" value="1" {{ 'checked' if s.notify_mail }}>メール通知を送る</label>
+    </div>
+  </div></div>
+
+  {% if current_user.is_admin %}
+  <div class="card-h" style="border-top:1px solid var(--border)"><h2>{{ icon('lock') }}ログインアカウント</h2>
+    {% if s.locked_until %}<span class="badge b-ng">ロック中（{{ s.locked_until|datetime }} まで）</span>{% endif %}</div>
+  <div class="card-b"><div class="form">
+    <div class="field"><label>ユーザーID</label><input type="text" name="username" value="{{ s.username or '' }}" autocomplete="off" placeholder="空欄ならログイン不可（委員名簿用の職員）"></div>
+    <div class="field"><label>権限</label><select name="role">{% for v, l in roles %}<option value="{{ v }}" {{ 'selected' if s.role == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label>{{ '初期パスワード' if is_new or not s.password_hash else '新しいパスワード（変更時のみ）' }}</label><input type="password" name="password" autocomplete="new-password" minlength="8"><div class="help">8文字以上・英字と数字を組み合わせてください。</div></div>
+    <div class="field">
+      <div class="notice-box small">
+        <strong>システム管理者</strong>：全機能・設定・ログ<br>
+        <strong>委員会事務局</strong>：全委員会の編集・職員マスタの管理<br>
+        <strong>一般職員</strong>：閲覧・自分のタスク更新。<br>※ 委員長・副委員長・事務局として登録された委員会は、一般職員でも編集・承認できます。
+      </div>
+    </div>
+  </div></div>
+  {% else %}
+  <div class="card-b"><p class="small muted">ログインアカウント（ユーザーID・権限・パスワード）の設定はシステム管理者のみ行えます。</p></div>
+  {% endif %}
+  <div class="card-f form-actions" style="margin:0">
+    <a class="btn" href="{{ url('/staff/%d' % s.id) if not is_new else url('/staff') }}">キャンセル</a>
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}保存</button>
+  </div>
+</form>
+{% if not is_new and current_user.is_admin %}
+<div class="actions">
+  {% if s.locked_until %}<form method="post" action="{{ url('/staff/%d/unlock' % s.id) }}">{{ csrf_input() }}<button class="btn btn-sm" type="submit">{{ icon('lock') }}ロックを解除</button></form>{% endif %}
+  <form method="post" action="{{ url('/staff/%d/delete' % s.id) }}" data-confirm="{{ s.name }} さんを削除しますか？（出席記録・委員履歴がある場合は削除できません）">{{ csrf_input() }}<button class="btn btn-sm btn-danger" type="submit">{{ icon('trash') }}職員を削除</button></form>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ '会議の登録' if is_new else '会議の編集' }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/meetings') }}">会議・議事録</a>{% if not is_new %}<a href="{{ url('/meetings/%d' % m.id) }}">{{ m.display_title }}</a>{% endif %}<span>{{ '登録' if is_new else '編集' }}</span></div>
+<div class="page-head"><h1>{{ '会議の登録' if is_new else '会議の編集' }}</h1></div>
+<form method="post" class="card">{{ csrf_input() }}
+  <div class="card-b">
+    <div class="form">
+      <div class="field"><label class="req">委員会</label>
+        <select name="committee_id" required>{% for c in committees %}<option value="{{ c.id }}" {{ 'selected' if m.committee_id == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>会議名（任意）</label><input type="text" name="title" value="{{ m.title or '' }}" placeholder="空欄なら「第◯回 委員会名」"></div>
+      <div class="field"><label class="req">開催日</label><input type="date" name="date" value="{{ m.date|date('iso') }}" required></div>
+      <div class="field"><label>時間</label>
+        <div class="input-row"><input type="time" name="start_time" value="{{ m.start_time.strftime('%H:%M') if m.start_time else '' }}" aria-label="開始"><span>〜</span><input type="time" name="end_time" value="{{ m.end_time.strftime('%H:%M') if m.end_time else '' }}" aria-label="終了"></div></div>
+      <div class="field"><label>場所</label><input type="text" name="location" value="{{ m.location or '' }}" placeholder="例）第1会議室 / Web会議"></div>
+      <div class="field"><label>状態</label><select name="status">{% for s in statuses %}<option {{ 'selected' if m.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="field"><label>司会</label><select name="facilitator_id">
+        <option value="">（未設定）</option>{% for s in staff_list %}<option value="{{ s.id }}" {{ 'selected' if m.facilitator_id == s.id }}>{{ s.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>記録（書記）</label><select name="recorder_id">
+        <option value="">（未設定）</option>{% for s in staff_list %}<option value="{{ s.id }}" {{ 'selected' if m.recorder_id == s.id }}>{{ s.name }}</option>{% endfor %}</select></div>
+      <div class="field full"><label>議題</label><textarea name="agenda" rows="5" placeholder="- 前回議事録の確認&#10;- インシデント報告（9月分）&#10;- マニュアル改訂について">{{ m.agenda or '' }}</textarea>
+        <div class="help">1行に1議題。開催案内メール・議事録の下書きに自動で反映されます。</div></div>
+      <div class="field full"><label>連絡事項・備考</label><textarea name="notes" rows="2">{{ m.notes or '' }}</textarea></div>
+      {% if is_new %}
+      <div class="field full"><label class="check"><input type="checkbox" name="send_notice" value="1">委員に開催案内メールを送信する</label>
+        {% if not mail_enabled %}<div class="help">{{ 'デモ環境のため実際には送信されません（送信履歴に記録されます）。' if config.demo_mode else 'メール送信が無効です。config.ini の [mail] を設定すると送信されます。' }}</div>{% endif %}</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-f form-actions" style="margin:0">
+    <a class="btn" href="{{ url('/meetings/%d' % m.id) if not is_new else url('/meetings') }}">キャンセル</a>
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}保存</button>
+  </div>
+</form>
+{% endblock %}

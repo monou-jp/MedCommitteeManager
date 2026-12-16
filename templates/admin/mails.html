@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}メール送信履歴{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ icon('mail') }}メール送信履歴</h1>
+  <div class="sub">{% if config.demo_mode %}デモ環境のためメールは送信されず、送信予定の内容だけを記録しています。{% elif not config.mail_enabled %}メール送信は無効です（config.ini の [mail] enabled）。送信予定の内容だけを記録しています。{% else %}送信したメールの記録です。{% endif %}</div></div></div>
+<section class="card">
+  {% if mails %}
+  <ul class="list">
+    {% for ml in mails %}
+    <li style="align-items:flex-start">
+      <span class="badge {{ 'b-ok' if ml.status == 'sent' else ('b-ng' if ml.status == 'failed' else '') }}">{{ {'sent': '送信済', 'failed': '失敗', 'skipped': '未送信'}.get(ml.status, ml.status) }}</span>
+      <div class="grow">
+        <details><summary style="cursor:pointer"><strong>{{ ml.subject }}</strong></summary>
+          <pre class="code" style="white-space:pre-wrap;margin-top:.5rem">{{ ml.body }}</pre></details>
+        <div class="meta">{{ ml.created_at|datetime }}　宛先：{{ ml.to_address|truncate(120) }}{% if ml.error %}　<span style="color:var(--ng)">{{ ml.error }}</span>{% endif %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ ui.empty('履歴はありません', 'mail') }}{% endif %}
+</section>
+{{ ui.pager(page, pages, url('/admin/mails')) }}
+{% endblock %}

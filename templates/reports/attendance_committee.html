@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}出席状況 {{ c.name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/reports/attendance', fy=fy) }}">出席率</a><span>{{ c.name }}</span></div>
+<div class="page-head">
+  <div><h1>{{ c.name }} 出席状況（{{ fy }}年度）</h1><div class="sub">{{ facility }}　開催 {{ meetings|length }} 回</div></div>
+  <div class="actions">
+    <form method="get" class="inline"><input type="hidden" name="committee" value="{{ c.id }}">
+      <select name="fy" data-autosubmit aria-label="年度">{% for y in fys %}<option value="{{ y }}" {{ 'selected' if y == fy }}>{{ y }}年度</option>{% endfor %}</select></form>
+    <a class="btn" href="{{ url('/reports/attendance.csv', committee=c.id, fy=fy) }}">{{ icon('download') }}CSV</a>
+    <button class="btn btn-primary" type="button" data-print>{{ icon('printer') }}印刷</button>
+  </div>
+</div>
+<section class="card">
+  <div class="card-b table-wrap">
+    {% if meetings %}
+    <table class="matrix">
+      <thead><tr><th style="text-align:left">委員</th><th>役割</th>
+        {% for mt in meetings %}<th><a href="{{ url('/meetings/%d' % mt.id) }}">{{ ('第%d回' % mt.seq) if mt.seq else '' }}<br>{{ mt.date.month }}/{{ mt.date.day }}</a></th>{% endfor %}
+        <th>出席率</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="name">{{ r.cm.staff.name }}<div class="small faint">{{ r.cm.staff.dept_name }}</div></td>
+        <td class="small">{{ r.cm.role }}</td>
+        {% for cell in r.cells %}
+        <td>{% if not cell.in_term %}<span class="faint">－</span>
+          {% elif not cell.a %}<span class="faint" title="未記録">?</span>
+          {% elif cell.a.status == '欠席' %}<span class="mk mk-late" title="欠席">×</span>
+          {% elif cell.a.status == '出席' or cell.a.status == 'オンライン' %}<span class="mk mk-held" title="{{ cell.a.status }}">○</span>
+          {% else %}<span class="mk mk-plan" title="{{ cell.a.status }}{% if cell.a.proxy_name %}：{{ cell.a.proxy_name }}{% endif %}">{{ {'遅刻':'遅','早退':'早','代理出席':'代'}.get(cell.a.status, '○') }}</span>{% endif %}</td>
+        {% endfor %}
+        <td class="num">{% if r.rate is not none %}<strong style="color:{{ 'var(--ng)' if r.rate < 50 else 'inherit' }}">{{ '%.0f' % r.rate }}%</strong><div class="small faint">{{ r.attended }}/{{ r.target }}</div>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="small muted mt">○ 出席　× 欠席　遅・早・代 ＝ 遅刻・早退・代理出席（出席として計上）　－ 任期外　? 未記録</p>
+    {% else %}<p class="muted">この年度に開催済みの会議はありません。</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

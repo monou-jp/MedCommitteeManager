@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ 'タスクの追加' if is_new else 'タスクの編集' }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/tasks') }}">タスク</a>{% if not is_new %}<a href="{{ url('/tasks/%d' % t.id) }}">{{ t.title }}</a>{% endif %}<span>{{ '追加' if is_new else '編集' }}</span></div>
+<div class="page-head"><h1>{{ 'タスクの追加' if is_new else 'タスクの編集' }}</h1></div>
+<form method="post" class="card">{{ csrf_input() }}
+  {% if t.meeting_id and not meetings %}<input type="hidden" name="meeting_id" value="{{ t.meeting_id }}">{% endif %}
+  <div class="card-b"><div class="form">
+    <div class="field"><label class="req">委員会</label><select name="committee_id" required>{% for c in committees %}<option value="{{ c.id }}" {{ 'selected' if t.committee_id == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    {% if meetings %}
+    <div class="field"><label>発生元の会議</label><select name="meeting_id"><option value="">（なし）</option>{% for mt in meetings %}<option value="{{ mt.id }}" {{ 'selected' if t.meeting_id == mt.id }}>{{ mt.date|date('iso') }} {{ mt.display_title }}</option>{% endfor %}</select></div>
+    {% else %}<div></div>{% endif %}
+    <div class="field full"><label class="req">タスク名</label><input type="text" name="title" value="{{ t.title or '' }}" required maxlength="200"></div>
+    <div class="field full"><label>内容</label><textarea name="detail" rows="4">{{ t.detail or '' }}</textarea></div>
+    <div class="field"><label>担当者</label><select name="assignee_id"><option value="">（未設定）</option>{% for s in staff_list %}<option value="{{ s.id }}" {{ 'selected' if t.assignee_id == s.id }}>{{ s.name }}（{{ s.dept_name }}）</option>{% endfor %}</select>
+      <div class="help">担当者にはメールで通知され、自分のタスクとしてダッシュボードに表示されます。</div></div>
+    <div class="field"><label>担当部署など</label><input type="text" name="assignee_note" value="{{ t.assignee_note or '' }}" placeholder="例）看護部・各病棟"></div>
+    <div class="field"><label>期限</label><input type="date" name="due_date" value="{{ t.due_date|date('iso') }}"></div>
+    <div class="field"><label>優先度</label><select name="priority">{% for p in priorities %}<option {{ 'selected' if t.priority == p }}>{{ p }}</option>{% endfor %}</select></div>
+    <div class="field"><label>状態</label><select name="status">{% for s in statuses %}<option {{ 'selected' if t.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="field full"><label>進捗メモ</label><textarea name="progress_note" rows="3">{{ t.progress_note or '' }}</textarea></div>
+  </div></div>
+  <div class="card-f form-actions" style="margin:0">
+    <a class="btn" href="{{ url('/tasks/%d' % t.id) if not is_new else url('/tasks') }}">キャンセル</a>
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}保存</button>
+  </div>
+</form>
+{% endblock %}

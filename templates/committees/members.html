@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}委員名簿 - {{ c.name }}{% endblock %}
+{% block content %}
+{% include "committees/_head.html" %}
+<div class="filters">
+  <div class="seg">
+    <a href="{{ url('/committees/%d/members' % c.id) }}" class="{{ 'on' if show == 'current' }}">現在の委員</a>
+    <a href="{{ url('/committees/%d/members' % c.id, show='all') }}" class="{{ 'on' if show == 'all' }}">過去の委員を含む</a>
+  </div>
+  <span class="grow"></span>
+  {% if can_edit %}<button class="btn btn-primary" data-open="dlg-add">{{ icon('plus') }}委員を追加</button>{% endif %}
+</div>
+
+<form method="post" action="{{ url('/committees/%d/members/renew' % c.id) }}" id="renew-form">{{ csrf_input() }}
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr>{% if can_edit %}<th style="width:2rem"><input type="checkbox" data-check-all="member_id" aria-label="全選択"></th>{% endif %}
+      <th>氏名</th><th>部署・職種</th><th>役割</th><th>任期</th><th>状態</th><th class="hide-sm">備考</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% set ts = r.term_status() %}
+    <tr class="{{ 'row-done' if ts == '任期満了' }}">
+      {% if can_edit %}<td><input type="checkbox" name="member_id" value="{{ r.id }}" aria-label="選択"></td>{% endif %}
+      <td class="title-cell">{% if current_user.is_manager %}<a href="{{ url('/staff/%d' % r.staff.id) }}">{{ r.staff.name }}</a>{% else %}{{ r.staff.name }}{% endif %}</td>
+      <td class="small">{{ r.staff.dept_name }}<br><span class="muted">{{ r.staff.job_type }} {{ r.staff.position }}</span></td>
+      <td><span class="badge {{ 'b-brand' if r.role in ('委員長', '副委員長') else ('b-info' if r.role == '事務局' else '') }}">{{ r.role }}</span></td>
+      <td class="small nowrap">{{ r.term_start|date('iso') or '—' }} 〜 {{ r.term_end|date('iso') or '定めなし' }}</td>
+      <td>{% if ts == '満了間近' %}<span class="badge b-warn">満了間近</span>{% elif ts == '任期満了' %}<span class="badge">任期満了</span>{% elif ts == '就任前' %}<span class="badge b-info">就任前</span>{% else %}<span class="badge b-ok">在任</span>{% endif %}</td>
+      <td class="small hide-sm">{{ r.note }}</td>
+      {% if can_edit %}
+      <td class="actions-cell">
+        <button type="button" class="btn btn-sm btn-ghost" data-open="dlg-edit" data-action="{{ url('/members/%d/edit' % r.id) }}"
+          data-fill-role="{{ r.role }}" data-fill-term_start="{{ r.term_start|date('iso') }}" data-fill-term_end="{{ r.term_end|date('iso') }}"
+          data-fill-note="{{ r.note }}" data-fill-staff_label="{{ r.staff.name }}">{{ icon('edit') }}</button>
+      </td>
+      {% endif %}
+    </tr>
+    {% else %}
+    <tr><td colspan="8">{{ m.empty('委員が登録されていません', 'users') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if can_edit and rows %}
+  <div class="card-f">
+    <div class="input-row" style="flex-wrap:wrap">
+      <span class="small"><strong>選択した委員を再任：</strong>新任期</span>
+      <input type="date" name="term_start" style="max-width:11rem" aria-label="新任期の開始">
+      <span>〜</span>
+      <input type="date" name="term_end" style="max-width:11rem" aria-label="新任期の終了">
+      <button class="btn btn-sm" type="submit">{{ icon('repeat') }}再任登録</button>
+    </div>
+    <div class="help">旧任期の記録は「任期満了」として残り、出席率の集計にも反映されます。</div>
+  </div>
+  {% endif %}
+</section>
+</form>
+{% endblock %}
+
+{% block dialogs %}
+{% if can_edit %}
+<dialog id="dlg-add">
+  <form method="post" action="{{ url('/committees/%d/members' % c.id) }}">{{ csrf_input() }}
+    <div class="card-h"><h2>委員を追加</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b">
+      <div class="field mb"><label class="req">職員（Ctrl / Shift で複数選択）</label>
+        <select name="staff_id" multiple size="10" required>
+          {% for s in staff_list %}<option value="{{ s.id }}" {{ 'disabled' if s.id in member_ids }}>{{ s.name }}（{{ s.dept_name or '部署未設定' }}{% if s.position %}・{{ s.position }}{% endif %}）{{ '［登録済］' if s.id in member_ids }}</option>{% endfor %}
+        </select>
+        <div class="help">職員が見つからない場合は「職員・アカウント」から先に登録してください。</div></div>
+      <div class="form">
+        <div class="field"><label>役割</label><select name="role">{% for r in roles %}<option {{ 'selected' if r == '委員' }}>{{ r }}</option>{% endfor %}</select></div>
+        <div class="field"><label>備考</label><input type="text" name="note" placeholder="例）○○部会代表"></div>
+        <div class="field"><label>任期開始</label><input type="date" name="term_start"></div>
+        <div class="field"><label>任期終了</label><input type="date" name="term_end"></div>
+      </div>
+    </div>
+    <div class="card-f form-actions" style="margin:0"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-primary" type="submit">追加</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-edit">
+  <form method="post" action="">{{ csrf_input() }}
+    <div class="card-h"><h2>委員情報の編集</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b">
+      <div class="field mb"><label>氏名</label><input type="text" name="staff_label" readonly></div>
+      <div class="form">
+        <div class="field"><label>役割</label><select name="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select></div>
+        <div class="field"><label>備考</label><input type="text" name="note"></div>
+        <div class="field"><label>任期開始</label><input type="date" name="term_start"></div>
+        <div class="field"><label>任期終了</label><input type="date" name="term_end"><div class="help">退任時は終了日を設定（削除すると過去の出席率集計から外れます）</div></div>
+      </div>
+    </div>
+    <div class="card-f split" style="margin:0">
+      <button class="btn btn-danger btn-sm" type="submit" formaction="" data-delete-member>{{ icon('trash') }}名簿から削除</button>
+      <span class="actions"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-primary" type="submit">保存</button></span>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

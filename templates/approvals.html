@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}議事録の承認{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('shield') }}議事録の承認</h1>
+  <div class="sub">委員長・副委員長は承認待ちの議事録を確認して承認／差戻しできます。承認済みの議事録は全職員（閲覧権限者）に公開されます。</div></div>
+</div>
+
+<section class="card">
+  <div class="card-h"><h2>承認待ち</h2><span class="badge {{ 'b-warn' if pending }}">{{ pending|length }} 件</span></div>
+  {% if pending %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>会議</th><th>委員会</th><th>開催日</th><th>依頼者</th><th>依頼日時</th><th></th></tr></thead>
+    <tbody>
+    {% for mn in pending %}
+    <tr><td class="title-cell"><a href="{{ url('/meetings/%d/minutes' % mn.meeting.id) }}">{{ mn.meeting.display_title }}</a></td>
+      <td>{{ m.committee_chip(mn.meeting.committee) }}</td><td class="nowrap">{{ mn.meeting.date|date('short') }}</td>
+      <td>{{ mn.submitted_by.name if mn.submitted_by }}</td><td class="nowrap">{{ mn.submitted_at|datetime }}</td>
+      <td class="actions-cell"><a class="btn btn-sm btn-primary" href="{{ url('/meetings/%d/minutes' % mn.meeting.id) }}">確認する</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ m.empty('承認待ちの議事録はありません' if can_approve_any else 'あなたが承認者となっている委員会はありません', 'check') }}{% endif %}
+</section>
+
+{% if returned %}
+<section class="card">
+  <div class="card-h"><h2>下書き・差戻し中（あなたが編集できるもの）</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>会議</th><th>委員会</th><th>開催日</th><th>状態</th><th>コメント</th></tr></thead>
+    <tbody>
+    {% for mn in returned %}
+    <tr><td class="title-cell"><a href="{{ url('/meetings/%d/minutes' % mn.meeting.id) }}">{{ mn.meeting.display_title }}</a></td>
+      <td>{{ m.committee_chip(mn.meeting.committee) }}</td><td class="nowrap">{{ mn.meeting.date|date('short') }}</td>
+      <td>{{ m.minutes_badge(mn) }}</td><td class="small muted">{{ mn.return_comment }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-h"><h2>最近承認された議事録</h2></div>
+  {% if recent %}
+  <ul class="list">
+    {% for mn in recent %}
+    <li><div class="grow"><a href="{{ url('/meetings/%d/minutes' % mn.meeting.id) }}">{{ mn.meeting.display_title }}</a>
+      <div class="meta">{{ mn.meeting.date|date }}　承認：{{ mn.approved_by.name if mn.approved_by }}（{{ mn.approved_at|datetime }}）</div></div>
+      <a class="btn btn-sm" href="{{ url('/meetings/%d/minutes/print' % mn.meeting.id) }}">{{ icon('printer') }}印刷</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ m.empty('まだありません') }}{% endif %}
+</section>
+{% endblock %}

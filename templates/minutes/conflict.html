@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}議事録の更新競合{% endblock %}
+{% block content %}
+<h1>議事録が更新されました</h1>
+<p>ほかの操作で議事録が変更されたため、今回の入力は保存していません。下の本文をコピーし、最新版と比較してください。</p>
+<textarea readonly class="editor" aria-label="未保存の本文">{{ body }}</textarea>
+<a class="btn btn-primary" target="_blank" rel="noopener" href="{{ url('/meetings/%d/minutes' % m.id) }}">最新版を別タブで開く</a>
+{% endblock %}

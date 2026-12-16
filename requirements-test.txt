@@ -1,0 +1,4 @@
+-r requirements.txt
+aiosmtpd==1.4.6
+playwright==1.66.0
+waitress==3.0.2

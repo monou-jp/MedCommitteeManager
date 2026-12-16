@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}個人設定{% endblock %}
+{% block content %}
+{% set u = current_user %}
+<div class="page-head"><div><h1>{{ icon('user') }}個人設定</h1><div class="sub">{{ u.name }}（{{ u.username }}）・{{ u.role_label }}</div></div>
+  <div class="actions"><a class="btn" href="{{ url('/staff/%d' % u.id) }}">委員履歴・出席状況を見る</a></div></div>
+
+<div class="grid g-2">
+  <section class="card">
+    <div class="card-h"><h2>{{ icon('mail') }}連絡先・通知</h2></div>
+    <form method="post" action="{{ url('/profile') }}">{{ csrf_input() }}
+      <div class="card-b">
+        <div class="field mb"><label>メールアドレス</label><input type="email" name="email" value="{{ u.email }}">
+          <div class="help">開催案内・承認依頼・タスク期限のお知らせが届きます。</div></div>
+        <label class="check"><input type="checkbox" name="notify_mail" value="1" {{ 'checked' if u.notify_mail }}>メール通知を受け取る</label>
+      </div>
+      <div class="card-f right"><button class="btn btn-primary" type="submit">保存</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h2>{{ icon('lock') }}パスワード変更</h2></div>
+    <form method="post" action="{{ url('/profile/password') }}" autocomplete="off">{{ csrf_input() }}
+      <div class="card-b">
+        <div class="field mb"><label>現在のパスワード</label><input type="password" name="current_password" required autocomplete="current-password"></div>
+        <div class="field mb"><label>新しいパスワード</label><input type="password" name="new_password" required minlength="8" autocomplete="new-password"><div class="help">8文字以上・英字と数字を組み合わせてください。</div></div>
+        <div class="field"><label>新しいパスワード（確認）</label><input type="password" name="new_password2" required minlength="8" autocomplete="new-password"></div>
+      </div>
+      <div class="card-f right"><button class="btn btn-primary" type="submit">変更する</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="card mt" id="ical">
+  <div class="card-h"><h2>{{ icon('calendar') }}カレンダー連携（iCal 購読）</h2></div>
+  <div class="card-b">
+    <p>自分が委員になっている委員会の会議予定と、担当タスクの期限を Outlook・Google カレンダー・iPhone などで購読できます（更新頻度はカレンダー側の設定によります）。</p>
+    {% if feed_url %}
+    <div class="input-row mb"><input type="text" id="feed-url" value="{{ feed_url }}" readonly><button type="button" class="btn" data-copy="feed-url">{{ icon('copy') }}コピー</button></div>
+    <div class="notice-box">このURLを知っている人は誰でも予定を閲覧できます。他人に共有しないでください。漏えいした場合は再発行してください。<br>
+      ※ 院内ネットワーク専用のサーバの場合、院外のクラウドカレンダー（Google 等）からは購読できません。Outlook（院内PC）での購読をおすすめします。</div>
+    <form method="post" action="{{ url('/profile/ical/revoke') }}" class="mt">{{ csrf_input() }}
+      <button class="btn btn-danger" type="submit">購読URLを無効にする</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url('/profile/ical') }}" class="mt" {% if feed_url %}data-confirm="URLを再発行すると、これまでのURLは使えなくなります。よろしいですか？"{% endif %}>{{ csrf_input() }}
+      <button class="btn" type="submit">{{ icon('link') }}{{ '購読URLを再発行' if feed_url else '購読URLを発行する' }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

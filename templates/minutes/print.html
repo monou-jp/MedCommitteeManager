@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>議事録 {{ m.display_title }}（{{ m.date|date('iso') }}）</title>
+<link rel="stylesheet" href="{{ static('css/app.css') }}">
+</head>
+<body style="background:#e9eef0">
+<div class="no-print" style="max-width:800px;margin:1rem auto;display:flex;gap:.5rem;justify-content:space-between;padding:0 1rem">
+  <a class="btn" href="{{ url('/meetings/%d/minutes' % m.id) }}">{{ icon('back') }}戻る</a>
+  <span class="actions">{% if mn.status != 'approved' %}<span class="badge b-warn">{{ mn.status_label }}（未承認）</span>{% endif %}
+  <button class="btn btn-primary" type="button" data-print>{{ icon('printer') }}印刷する（A4）</button></span>
+</div>
+<div class="paper">
+  <div class="paper-head">
+    <div class="small">{{ facility }}<br>{{ m.committee.name }}{% if mn.status != 'approved' %}<br><strong style="color:#b42318">【{{ mn.status_label }}・未承認】</strong>{% endif %}</div>
+    {% if labels %}
+    <div class="stamps">{% for l in labels %}<div><span>{{ l }}</span><i>{% if loop.first and mn.approved_at %}{{ mn.approved_at.strftime('%Y/%m/%d') }}<br>承認済{% endif %}</i></div>{% endfor %}</div>
+    {% endif %}
+  </div>
+  <h1>議 事 録</h1>
+  <table class="meta">
+    <tr><th>会議名</th><td>{{ m.display_title }}</td></tr>
+    <tr><th>日時</th><td>{{ m.date|date }} {{ m.start_time|time }}{% if m.end_time %}〜{{ m.end_time|time }}{% endif %}</td></tr>
+    <tr><th>場所</th><td>{{ m.location }}</td></tr>
+    {% set present = att|selectattr('status', 'in', attended)|list %}
+    {% set absent = att|selectattr('status', 'equalto', '欠席')|list %}
+    <tr><th>出席者<br><small>（{{ present|length }}名）</small></th><td>{% for a in present %}{{ a.display_name }}{% if a.status == '代理出席' %}（代理：{{ a.proxy_name }}）{% elif a.status in ('遅刻', '早退', 'オンライン') %}（{{ a.status }}）{% endif %}{{ '、' if not loop.last }}{% endfor %}</td></tr>
+    <tr><th>欠席者</th><td>{% for a in absent %}{{ a.display_name }}{{ '、' if not loop.last }}{% else %}なし{% endfor %}</td></tr>
+    <tr><th>司会／記録</th><td>{{ m.facilitator.name if m.facilitator else '' }} ／ {{ m.recorder.name if m.recorder else '' }}</td></tr>
+  </table>
+  <div class="prose">{{ mn.body|markup }}</div>
+  {% if decisions %}
+  <h2 style="font-size:1rem;margin-top:1.5rem">決定事項</h2>
+  <table class="meta">
+    {% for d in decisions %}<tr><th style="width:3em;text-align:center">{{ loop.index }}</th><td>{{ d.content|nl2br }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  {% if tasks %}
+  <h2 style="font-size:1rem;margin-top:1.2rem">対応事項（担当・期限）</h2>
+  <table class="meta">
+    <tr><th style="width:auto">内容</th><th style="width:9em">担当</th><th style="width:7em">期限</th></tr>
+    {% for t in tasks %}<tr><td>{{ t.title }}</td><td>{{ t.assignee.name if t.assignee else t.assignee_note }}</td><td>{{ t.due_date|date('iso') }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  <div class="sign">記録：{{ (mn.author.name if mn.author else '') }}　{% if mn.approved_at %}／　承認：{{ mn.approved_by.name if mn.approved_by }}（{{ mn.approved_at.strftime('%Y年%m月%d日') }}）{% endif %}</div>
+</div>
+<script src="{{ static('js/app.js') }}"></script>
+</body>
+</html>

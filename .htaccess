@@ -1,0 +1,23 @@
+# ---- Apache（CGI）用設定 ----
+# index.cgi を CGI として実行
+Options +ExecCGI -Indexes
+AddHandler cgi-script .cgi
+DirectoryIndex index.cgi
+
+# 内部ファイルを公開しない
+<FilesMatch "\.(py|pyc|ini|db|sqlite|md|txt|log|sample)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(LICENSE|manage\.py|wsgi\.py)$">
+    Require all denied
+</FilesMatch>
+
+# きれいな URL（index.cgi を省略）。mod_rewrite が使えない場合はこのブロックを削除しても動作します
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule "(^|/)(\.|data/|lib/|templates/|medcommittee/|tests/)" - [F,NC]
+    RewriteRule ^index\.cgi(/|$) - [L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.cgi/$1 [QSA,L]
+</IfModule>

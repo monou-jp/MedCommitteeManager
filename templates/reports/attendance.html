@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}出席率 {{ fy }}年度{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('check') }}委員会 出席率（{{ fy }}年度）</h1><div class="sub">開催済みの会議について、在任中の委員の出席率を集計しています（代理出席・遅刻・早退・オンラインは出席として計上）。</div></div>
+  <div class="actions">
+    <form method="get" class="inline"><select name="fy" data-autosubmit aria-label="年度">{% for y in fys %}<option value="{{ y }}" {{ 'selected' if y == fy }}>{{ y }}年度</option>{% endfor %}</select></form>
+    <button class="btn" type="button" data-print>{{ icon('printer') }}印刷</button>
+  </div>
+</div>
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>委員会</th><th>開催</th><th>委員</th><th style="width:30%">平均出席率</th><th>出席率50%未満の委員</th><th></th></tr></thead>
+    <tbody>
+    {% for s in summary %}
+    <tr>
+      <td>{{ ui.committee_chip(s.committee) }}</td><td class="num">{{ s.meetings }}回</td><td class="num">{{ s.members }}名</td>
+      <td>{% if s.rate is not none %}<div class="split gap-s"><div class="bar {{ 'ok' if s.rate >= 70 else ('warn' if s.rate >= 50 else 'ng') }}" style="flex:1"><span style="width:{{ s.rate }}%"></span></div><span class="small num">{{ '%.0f' % s.rate }}%</span></div>{% else %}<span class="faint">—</span>{% endif %}</td>
+      <td class="small">{% for r in s.low %}{{ r.cm.staff.name }}（{{ '%.0f' % r.rate }}%）{{ '、' if not loop.last }}{% else %}<span class="faint">なし</span>{% endfor %}</td>
+      <td class="actions-cell"><a class="btn btn-sm" href="{{ url('/reports/attendance', committee=s.committee.id, fy=fy) }}">詳細</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

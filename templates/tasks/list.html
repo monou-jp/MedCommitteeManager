@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}タスク{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('tasks') }}タスク</h1><div class="sub">委員会で決まった対応事項・改善活動の進捗管理（{{ tasks|length }} 件）</div></div>
+  <div class="actions">
+    <a class="btn" href="{{ url('/tasks.csv', mine='1' if f.mine else '', status=f.status, committee=f.committee, q=f.q, assignee=f.assignee) }}">{{ icon('download') }}CSV</a>
+    {% if can_create %}<a class="btn btn-primary" href="{{ url('/tasks/new', committee=f.committee) }}">{{ icon('plus') }}タスクを追加</a>{% endif %}
+  </div>
+</div>
+<form class="filters" method="get">
+  <div class="seg">
+    <a href="{{ url('/tasks', status=f.status, committee=f.committee) }}" class="{{ 'on' if not f.mine }}">全員</a>
+    <a href="{{ url('/tasks', mine=1, status=f.status, committee=f.committee) }}" class="{{ 'on' if f.mine }}">自分の担当</a>
+  </div>
+  {% if f.mine %}<input type="hidden" name="mine" value="1">{% endif %}
+  <select name="status" data-autosubmit aria-label="状態">
+    {% for v, l in [('open', '未完了'), ('overdue', '期限切れ'), ('all', 'すべて')] %}<option value="{{ v }}" {{ 'selected' if f.status == v }}>{{ l }}</option>{% endfor %}
+    {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}
+  </select>
+  <select name="committee" data-autosubmit aria-label="委員会"><option value="">すべての委員会</option>
+    {% for c in committees %}<option value="{{ c.id }}" {{ 'selected' if f.committee == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+  {% if not f.mine and current_user.is_manager %}
+  <select name="assignee" data-autosubmit aria-label="担当者"><option value="">担当者：すべて</option>
+    {% for s in staff_list %}<option value="{{ s.id }}" {{ 'selected' if f.assignee == s.id|string }}>{{ s.name }}</option>{% endfor %}</select>
+  {% endif %}
+  <input class="grow" type="search" name="q" value="{{ f.q }}" placeholder="タスク名・内容で絞り込み">
+  <button class="btn" type="submit">{{ icon('search') }}</button>
+</form>
+
+<section class="card">
+  {% if tasks %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>タスク</th><th class="hide-sm">委員会</th><th>担当</th><th>期限</th><th>状態</th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+    {% set can_up = current_user.can_edit(t.committee) or t.assignee_id == current_user.id %}
+    <tr class="{{ 'row-done' if t.is_done else ('row-' ~ t.due_state() if t.due_state()) }}">
+      <td class="title-cell"><a href="{{ url('/tasks/%d' % t.id) }}">{{ t.title }}</a>{% if t.priority == '高' and not t.is_done %} <span class="badge b-ng">優先度 高</span>{% endif %}
+        {% if t.meeting_id %}<div class="small muted">{{ t.meeting.date|date('short') }} の会議より</div>{% endif %}</td>
+      <td class="hide-sm">{{ ui.committee_chip(t.committee) }}</td>
+      <td class="small">{{ t.assignee.name if t.assignee else '' }}{% if t.assignee_note %}<div class="muted">{{ t.assignee_note }}</div>{% endif %}{% if not t.assignee and not t.assignee_note %}<span class="faint">未設定</span>{% endif %}</td>
+      <td>{{ ui.due(t) }}</td>
+      <td>
+        {% if can_up %}
+        <form method="post" action="{{ url('/tasks/%d/status' % t.id) }}">{{ csrf_input() }}
+          <select name="status" data-autosubmit style="width:auto;padding:.25rem 1.8rem .25rem .5rem;font-size:.82rem" aria-label="状態">{% for s in statuses %}<option {{ 'selected' if t.status == s }}>{{ s }}</option>{% endfor %}</select>
+        </form>
+        {% else %}{{ ui.task_status(t.status) }}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ ui.empty('該当するタスクはありません', 'check') }}{% endif %}
+</section>
+{% endblock %}

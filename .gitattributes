@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.cgi text eol=lf
+*.png binary

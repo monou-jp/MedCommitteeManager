@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}職員のCSV一括登録{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/staff') }}">職員・アカウント</a><span>CSV一括登録</span></div>
+<div class="page-head"><div><h1>{{ icon('import') }}職員のCSV一括登録</h1><div class="sub">人事・電子カルテ等から出力した職員一覧をまとめて登録・更新できます。</div></div></div>
+
+{% if result %}
+<div class="alert {{ 'alert-success' if not result.errors else 'alert-warning' }}">{{ icon('check') }}<div>
+  新規 <strong>{{ result.created }}</strong> 名・更新 <strong>{{ result.updated }}</strong> 名を取り込みました。{% if result.errors %}（確認が必要な行：{{ result.errors|length }} 件）{% endif %}
+  {% if result.errors %}<ul class="small" style="margin:.4rem 0 0;padding-left:1.2rem">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+</div></div>
+{% endif %}
+
+<div class="grid g-2">
+  <form method="post" enctype="multipart/form-data" class="card">{{ csrf_input() }}
+    <div class="card-h"><h2>CSVファイルを選択</h2></div>
+    <div class="card-b">
+      <input type="file" name="file" accept=".csv,text/csv" required>
+      <div class="help">UTF-8 / Shift_JIS（Excel の「CSV（コンマ区切り）」）のどちらでも読み込めます。</div>
+    </div>
+    <div class="card-f right"><button class="btn btn-primary" type="submit">{{ icon('upload') }}取り込む</button></div>
+  </form>
+  <section class="card">
+    <div class="card-h"><h2>形式</h2><a class="btn btn-sm" href="{{ url('/staff/import/template.csv') }}">{{ icon('download') }}テンプレート</a></div>
+    <div class="card-b small">
+      <p>1行目は見出し：<br><code>{{ header|join(',') }}</code></p>
+      <ul style="padding-left:1.2rem;margin:0">
+        <li>必須は「氏名」のみ。部署は存在しなければ自動作成します。</li>
+        <li>「ユーザーID」が一致する職員、または同じ部署・同じ氏名の職員は<strong>上書き更新</strong>されます。</li>
+        <li>「ユーザーID」「初期パスワード」「権限（admin / manager / user）」はシステム管理者が取り込む場合のみ反映されます。</li>
+        <li>「在職」に「退職」と書くと無効（ログイン不可）になります。</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

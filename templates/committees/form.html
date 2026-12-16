@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ '委員会の編集' if c.id else '委員会の追加' }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/committees') }}">委員会</a>{% if c.id %}<a href="{{ url('/committees/%d' % c.id) }}">{{ c.name }}</a>{% endif %}<span>{{ '編集' if c.id else '追加' }}</span></div>
+<div class="page-head"><h1>{{ '委員会の編集' if c.id else '委員会の追加' }}</h1></div>
+
+<form method="post" class="card">{{ csrf_input() }}
+  <div class="card-b">
+    <div class="form">
+      <div class="field"><label class="req">委員会名</label><input type="text" name="name" value="{{ c.name or '' }}" required maxlength="100"></div>
+      <div class="field"><label>区分</label><select name="category">{% for cat in categories %}<option {{ 'selected' if c.category == cat }}>{{ cat }}</option>{% endfor %}</select></div>
+      <div class="field full"><label>目的・活動内容</label><textarea name="description" rows="3">{{ c.description or '' }}</textarea></div>
+      <div class="field full"><label>根拠（法令・施設基準・院内規程など）</label><textarea name="legal_basis" rows="2" placeholder="例）医療法施行規則に基づく医療安全管理体制／医療安全対策加算">{{ c.legal_basis or '' }}</textarea></div>
+      <div class="field"><label>年間必要開催回数</label><input type="number" name="required_per_year" min="0" max="52" value="{{ c.required_per_year or 0 }}">
+        <div class="help">月1回なら12。0 は「随時開催（回数チェックなし）」。施設基準・最新の通知を確認のうえ設定してください。</div></div>
+      <div class="field"><label>表示色</label>
+        <div class="input-row"><input type="color" name="color" value="{{ c.color or colors[0] }}" style="max-width:4rem">
+        <span class="pill-list">{% for col in colors %}<span class="dot" style="background:{{ col }};width:1.1rem;height:1.1rem"></span>{% endfor %}</span></div></div>
+      <div class="field"><label>定例の開始時刻</label><input type="time" name="default_start_time" value="{{ c.default_start_time.strftime('%H:%M') if c.default_start_time else '' }}"></div>
+      <div class="field"><label>標準の所要時間（分）</label><input type="number" name="default_duration" min="0" step="5" value="{{ c.default_duration or 60 }}"></div>
+      <div class="field"><label>定例の開催場所</label><input type="text" name="default_location" value="{{ c.default_location or '' }}"></div>
+      <div class="field"><label>表示順</label><input type="number" name="sort_order" value="{{ c.sort_order or 0 }}"></div>
+      <div class="field full"><label>議事録テンプレート（この委員会専用）</label>
+        <textarea name="minutes_template" rows="6" placeholder="空欄の場合はシステム設定の共通テンプレートを使います">{{ c.minutes_template or '' }}</textarea>
+        <div class="help">「## 見出し」「- 箇条書き」「**太字**」が使えます。議事録作成時、日時・場所・出席者・議題の後ろに差し込まれます。</div></div>
+      <div class="field full">
+        <label class="check"><input type="checkbox" name="is_confidential" {{ "disabled" if not current_user.is_manager }} value="1" {{ 'checked' if c.is_confidential }}>{{ icon('lock') }}非公開の委員会にする（委員と委員会事務局権限者のみ閲覧可。倫理委員会・懲罰関連など）</label><br>
+        <label class="check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if c.is_active }}>活動中（チェックを外すと「廃止」扱いになり、一覧・集計から除外されます）</label>
+      </div>
+    </div>
+  </div>
+  <div class="card-f form-actions" style="margin:0">
+    <a class="btn" href="{{ url('/committees/%d' % c.id) if c.id else url('/committees') }}">キャンセル</a>
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}保存</button>
+  </div>
+</form>
+
+{% if c.id and current_user.is_admin %}
+<form method="post" action="{{ url('/committees/%d/delete' % c.id) }}" class="card" data-confirm="委員会と関連する会議・議事録・タスクをすべて削除します。元に戻せません。よろしいですか？">{{ csrf_input() }}
+  <div class="card-h"><h2 style="color:var(--ng)">{{ icon('trash') }}委員会の削除</h2></div>
+  <div class="card-b">
+    <p class="small muted">会議記録は監査・立入検査の証跡になります。通常は削除せず「活動中」のチェックを外して廃止扱いにしてください。</p>
+    <div class="input-row"><input type="text" name="confirm_name" placeholder="確認のため委員会名を入力"><button class="btn btn-danger" type="submit">削除する</button></div>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

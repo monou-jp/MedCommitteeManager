@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}システム設定{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ icon('settings') }}システム設定</h1></div>
+  <div class="actions">
+    {% if not config.demo_mode %}<a class="btn" href="{{ url('/admin/backup') }}">{{ icon('database') }}バックアップをダウンロード</a>{% endif %}
+  </div>
+</div>
+<div class="grid g-main">
+  <form method="post" class="card">{{ csrf_input() }}
+    <div class="card-h"><h2>{{ icon('building') }}施設・運用設定</h2></div>
+    <div class="card-b"><div class="form">
+      <div class="field full"><label>施設名</label><input type="text" name="facility_name" value="{{ v.facility_name }}"><div class="help">画面上部・議事録・開催実績表・通知メールに表示されます。</div></div>
+      <div class="field"><label>年度の開始月</label><select name="fiscal_start_month">{% for i in range(1, 13) %}<option value="{{ i }}" {{ 'selected' if v.fiscal_start_month == i|string }}>{{ i }}月</option>{% endfor %}</select></div>
+      <div class="field"><label>議事録の押印欄</label><input type="text" name="stamp_labels" value="{{ v.stamp_labels }}"><div class="help">カンマ区切り・最大5つ（例：院長,委員長,事務局）。空欄で押印欄なし。</div></div>
+      <div class="field"><label>開催リマインド（何日前）</label><input type="number" name="reminder_days_meeting" min="0" max="30" value="{{ v.reminder_days_meeting }}"></div>
+      <div class="field"><label>タスク期限の通知（何日前から）</label><input type="number" name="reminder_days_task" min="0" max="30" value="{{ v.reminder_days_task }}"></div>
+      <div class="field full"><label>議事録の共通テンプレート</label><textarea name="minutes_template" rows="9">{{ v.minutes_template }}</textarea>
+        <div class="help">委員会ごとのテンプレートが未設定の場合に使われます。</div></div>
+    </div></div>
+    <div class="card-f right"><button class="btn btn-primary" type="submit">保存</button></div>
+  </form>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('info') }}動作環境</h2></div>
+      <div class="card-b"><dl class="dl">{% for k, val in sysinfo %}<dt>{{ k }}</dt><dd class="small">{{ val }}</dd>{% endfor %}</dl></div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('mail') }}メール・リマインド</h2></div>
+      <div class="card-b">
+        <form method="post" action="{{ url('/admin/test-mail') }}" class="mb">{{ csrf_input() }}
+          <label class="label">テストメール送信</label>
+          <div class="input-row"><input type="email" name="to" value="{{ current_user.email }}" placeholder="送信先"><button class="btn" type="submit">送信</button></div>
+        </form>
+        <form method="post" action="{{ url('/admin/reminders') }}" data-confirm="開催リマインド・タスク期限通知を今すぐ実行します。よろしいですか？">{{ csrf_input() }}
+          <button class="btn btn-sm" type="submit">{{ icon('bell') }}リマインドを今すぐ実行</button>
+        </form>
+        <div class="notice-box mt">
+          定期実行（毎朝など）は cron に登録してください：<br>
+          <code>0 7 * * * cd /path/to/app && python3 manage.py remind</code><br>
+          {% if IS_CGI %}CGI でも cron が使えるサーバ（Xserver 等）なら同じ設定で動作します。cron が使えない場合は上のボタンで手動実行できます。{% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('database') }}バックアップ</h2></div>
+      <div class="card-b small">
+        {% if config.demo_mode %}<p class="muted">デモ環境ではダウンロードできません。</p>{% endif %}
+        <p>cron で毎日バックアップ（14世代保持）：<br><code>30 2 * * * cd /path/to/app && python3 manage.py backup</code></p>
+        <p class="muted" style="margin:0">添付ファイルは <code>data/uploads/</code> にあります。データフォルダごと院内の別媒体にも保管してください。</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

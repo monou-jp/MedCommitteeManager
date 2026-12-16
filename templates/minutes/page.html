@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}議事録 - {{ m.display_title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/meetings') }}">会議・議事録</a><a href="{{ url('/meetings/%d' % m.id) }}">{{ m.display_title }}</a><span>議事録</span></div>
+<div class="page-head">
+  <div><h1>{{ icon('file') }}議事録 {{ ui.minutes_badge(mn) }}</h1>
+    <div class="sub">{{ m.committee.name }}　{{ m.date|date }}{% if mn %}　第{{ mn.revision }}版{% endif %}</div></div>
+  <div class="actions">
+    {% if mn %}<a class="btn" href="{{ url('/meetings/%d/minutes/print' % m.id) }}">{{ icon('printer') }}印刷用</a>{% endif %}
+    {% if editing and mn %}<a class="btn" href="{{ url('/meetings/%d/minutes' % m.id, view=1) }}">{{ icon('eye') }}プレビュー</a>{% endif %}
+    {% if not editing and can_edit and (not mn or not mn.is_locked) %}<a class="btn btn-primary" href="{{ url('/meetings/%d/minutes' % m.id) }}">{{ icon('edit') }}編集</a>{% endif %}
+  </div>
+</div>
+
+{% if mn and mn.status == 'returned' %}
+<div class="alert alert-danger">{{ icon('alert') }}<div><strong>差し戻されました：</strong>{{ mn.return_comment }}</div></div>
+{% elif mn and mn.status == 'pending' %}
+<div class="alert alert-warning">{{ icon('clock') }}<div>承認待ちです（{{ mn.submitted_by.name if mn.submitted_by }}・{{ mn.submitted_at|datetime }} 依頼）。承認待ちの間は編集できません。{% if can_edit %}修正する場合は「承認依頼を取り消す」を押してください。{% endif %}</div></div>
+{% elif mn and mn.status == 'approved' %}
+<div class="alert alert-success">{{ icon('check') }}<div>{{ mn.approved_at|datetime }} に {{ mn.approved_by.name if mn.approved_by }} が承認しました。</div></div>
+{% endif %}
+
+<div class="grid g-main">
+  <div>
+    <section class="card"><div class="card-b" style="padding:.8rem 1.1rem">
+      <dl class="dl">
+        <dt>日時</dt><dd>{{ m.date|date }} {{ m.start_time|time }}{% if m.end_time %}〜{{ m.end_time|time }}{% endif %}　{{ m.location }}</dd>
+        <dt>出席（{{ present|length }}名）</dt><dd class="small">{% for a in present %}{{ a.display_name }}{% if a.status == '代理出席' and a.proxy_name %}（代理：{{ a.proxy_name }}）{% elif a.status in ('遅刻', '早退', 'オンライン') %}（{{ a.status }}）{% endif %}{{ '、' if not loop.last }}{% else %}<span class="faint">未記録</span>{% endfor %}</dd>
+        <dt>欠席</dt><dd class="small">{% for a in absent %}{{ a.display_name }}{{ '、' if not loop.last }}{% else %}なし{% endfor %}</dd>
+      </dl>
+      {% if can_edit %}<div class="help">日時・出席者は会議データから自動で表示・印刷されます（<a href="{{ url('/meetings/%d/attendance' % m.id) }}">出席の記録</a>）。</div>{% endif %}
+    </div></section>
+    {% if editing %}
+    <form method="post" action="{{ url('/meetings/%d/minutes' % m.id) }}" class="card">{{ csrf_input() }}<input type="hidden" name="version" value="{{ history[0].id if history else 0 }}">
+      <div class="card-h">
+        <h2>{{ '下書きの作成' if not mn else '編集' }}</h2>
+        <div class="actions">
+          <button type="button" class="btn btn-sm" data-insert="tpl-prefill">{{ icon('copy') }}議題・テンプレートを差し込む</button>
+        </div>
+      </div>
+      <div class="card-b">
+        <textarea class="editor" name="body" aria-label="議事録本文">{{ body }}</textarea>
+        <div class="help">書式：「# 見出し」「## 小見出し」「- 箇条書き」「1. 番号」「**太字**」。Ctrl+S（⌘+S）で下書き保存。</div>
+      </div>
+      <div class="card-f split" style="flex-wrap:wrap">
+        <span class="small muted">{% if mn %}最終保存：{{ mn.updated_at|datetime }}（{{ mn.updated_by.name if mn.updated_by }}）{% else %}まだ保存されていません{% endif %}</span>
+        <span class="actions">
+          <button class="btn" type="submit" name="action" value="save" data-save>{{ icon('check') }}下書き保存</button>
+          <button class="btn btn-primary" type="submit" name="action" value="submit" data-confirm-submit>{{ icon('send') }}保存して承認依頼</button>
+        </span>
+      </div>
+    </form>
+    <textarea id="tpl-prefill" class="hidden" aria-hidden="true">{{ prefill }}</textarea>
+    {% else %}
+    <article class="card"><div class="card-b prose">{{ mn.body|markup if mn else '' }}</div></article>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if mn %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('shield') }}承認</h2></div>
+      <div class="card-b">
+        <ol class="timeline" style="margin-bottom:.4rem">
+          <li><strong>作成</strong>　{{ mn.author.name if mn.author }}</li>
+          <li><strong>承認依頼</strong>　{% if mn.submitted_at %}{{ mn.submitted_by.name if mn.submitted_by }}<div class="t">{{ mn.submitted_at|datetime }}</div>{% else %}<span class="faint">未</span>{% endif %}</li>
+          <li><strong>承認</strong>　{% if mn.approved_at %}{{ mn.approved_by.name if mn.approved_by }}<div class="t">{{ mn.approved_at|datetime }}</div>{% else %}<span class="faint">未</span>{% endif %}</li>
+        </ol>
+        {% if mn.status == 'pending' and can_approve %}
+        <form method="post" action="{{ url('/meetings/%d/minutes/approve' % m.id) }}" class="mb">{{ csrf_input() }}<input type="hidden" name="version" value="{{ history[0].id if history else 0 }}">
+          <input type="text" name="comment" placeholder="コメント（任意）" class="mb">
+          <button class="btn btn-ok" type="submit" style="width:100%">{{ icon('check') }}承認する</button>
+        </form>
+        <form method="post" action="{{ url('/meetings/%d/minutes/return' % m.id) }}">{{ csrf_input() }}<input type="hidden" name="version" value="{{ history[0].id if history else 0 }}">
+          <textarea name="comment" rows="2" placeholder="差戻し理由（必須）" class="mb" style="min-height:3.5rem"></textarea>
+          <button class="btn btn-danger" type="submit" style="width:100%">差し戻す</button>
+        </form>
+        {% elif mn.status == 'pending' and can_edit %}
+        <form method="post" action="{{ url('/meetings/%d/minutes/withdraw' % m.id) }}">{{ csrf_input() }}<input type="hidden" name="version" value="{{ history[0].id if history else 0 }}"><button class="btn btn-sm" type="submit">承認依頼を取り消す</button></form>
+        {% elif mn.status == 'approved' and (can_approve or current_user.is_admin) %}
+        <details><summary class="small muted" style="cursor:pointer">承認を取り消して再編集する</summary>
+          <form method="post" action="{{ url('/meetings/%d/minutes/reopen' % m.id) }}" class="mt" data-confirm="承認を取り消して下書きに戻します。よろしいですか？">{{ csrf_input() }}<input type="hidden" name="version" value="{{ history[0].id if history else 0 }}">
+            <textarea name="comment" rows="2" placeholder="理由（必須・履歴に残ります）" class="mb" style="min-height:3.5rem" required></textarea>
+            <button class="btn btn-sm btn-danger" type="submit">承認を取り消す</button></form></details>
+        {% endif %}
+        {% if mn.status in ('draft', 'returned') %}<p class="small muted" style="margin:0">承認者：この委員会の委員長・副委員長</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if decisions %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('gavel') }}決定事項</h2><a class="small" href="{{ url('/meetings/%d' % m.id) }}">編集</a></div>
+      <ol class="small" style="margin:.8rem 1.1rem .8rem 2.2rem;padding:0">{% for d in decisions %}<li>{{ d.content }}</li>{% endfor %}</ol>
+    </section>
+    {% endif %}
+
+    {% if history %}
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('history') }}変更履歴</h2></div>
+      <div class="card-b">
+        <ul class="timeline">
+          {% for h in history %}
+          <li><a href="{{ url('/meetings/%d/minutes/history/%d' % (m.id, h.id)) }}"><strong>{{ h.action }}</strong></a>（第{{ h.revision }}版）{{ h.staff.name if h.staff }}
+            {% if h.comment %}<div class="small">「{{ h.comment }}」</div>{% endif %}<div class="t">{{ h.created_at|datetime }}</div></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

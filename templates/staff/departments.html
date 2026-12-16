@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}部署{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/staff') }}">職員・アカウント</a><span>部署</span></div>
+<div class="page-head"><div><h1>{{ icon('building') }}部署</h1><div class="sub">表示順の小さい順に並びます。</div></div></div>
+<form method="post" class="card" style="max-width:720px">{{ csrf_input() }}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>部署名</th><th style="width:7rem">表示順</th><th style="width:5rem">職員</th><th style="width:5rem">削除</th></tr></thead>
+    <tbody>
+    {% for d, n in rows %}
+    <tr><td><input type="text" name="name_{{ d.id }}" value="{{ d.name }}"></td><td><input type="number" name="sort_{{ d.id }}" value="{{ d.sort_order }}"></td>
+      <td class="num">{{ n }}</td><td>{% if not n %}<input type="checkbox" name="delete_{{ d.id }}" value="1" aria-label="削除">{% endif %}</td></tr>
+    {% endfor %}
+    <tr><td><input type="text" name="new_name" placeholder="新しい部署名"></td><td><input type="number" name="new_sort" value="{{ (rows|length + 1) * 10 }}"></td><td colspan="2" class="small muted">追加</td></tr>
+    </tbody>
+  </table></div>
+  <div class="card-f right"><button class="btn btn-primary" type="submit">保存</button></div>
+</form>
+{% endblock %}

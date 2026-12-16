@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}年間開催計画 - {{ c.name }}{% endblock %}
+{% block content %}
+{% include "committees/_head.html" %}
+<div class="grid g-main">
+  <div class="stack">
+    <form method="get" class="card">
+      <input type="hidden" name="preview" value="1">
+      <div class="card-h"><h2>{{ icon('repeat') }}開催パターンから予定を一括作成</h2></div>
+      <div class="card-b">
+        <div class="form">
+          <div class="field"><label>年度</label>
+            <select name="fy">{% for y in range(fy - 1, fy + 3) %}<option value="{{ y }}" {{ 'selected' if y == fy }}>{{ y }}年度</option>{% endfor %}</select></div>
+          <div class="field"><label>頻度</label>
+            <select name="interval">
+              {% for v, l in [(1, '毎月'), (2, '隔月（2か月ごと）'), (3, '四半期（3か月ごと）'), (6, '半年ごと'), (12, '年1回')] %}
+              <option value="{{ v }}" {{ 'selected' if p.interval == v }}>{{ l }}</option>{% endfor %}
+            </select></div>
+          <div class="field"><label>日付の決め方</label>
+            <select name="pattern" id="plan-pattern">
+              <option value="weekday" {{ 'selected' if p.pattern == 'weekday' }}>第◯ ◯曜日</option>
+              <option value="day" {{ 'selected' if p.pattern == 'day' }}>毎月 ◯日</option>
+            </select></div>
+          <div class="field" data-pattern="weekday"><label>週・曜日</label>
+            <div class="input-row">
+              <select name="nth">{% for v, l in [(1,'第1'),(2,'第2'),(3,'第3'),(4,'第4'),(-1,'最終')] %}<option value="{{ v }}" {{ 'selected' if p.nth == v }}>{{ l }}</option>{% endfor %}</select>
+              <select name="weekday">{% for w in range(7) %}<option value="{{ w }}" {{ 'selected' if p.weekday == w }}>{{ '月火水木金土日'[w] }}曜日</option>{% endfor %}</select>
+            </div></div>
+          <div class="field" data-pattern="day"><label>日</label><input type="number" name="day" min="1" max="31" value="{{ p.day }}"><div class="help">月末を超える場合は月末日になります</div></div>
+          <div class="field"><label>開始月</label>
+            <select name="start_offset">{% for i in range(12) %}<option value="{{ i }}" {{ 'selected' if p.start_offset == i }}>年度の{{ i + 1 }}か月目から</option>{% endfor %}</select></div>
+          <div class="field"><label>開始時刻</label><input type="time" name="start_time" value="{{ p.start_time }}"></div>
+          <div class="field"><label>場所</label><input type="text" name="location" value="{{ p.location }}"></div>
+        </div>
+      </div>
+      <div class="card-f right"><button class="btn btn-primary" type="submit">{{ icon('eye') }}候補日を表示</button></div>
+    </form>
+
+    {% if preview is not none %}
+    <form method="post" class="card" action="{{ url('/committees/%d/plan' % c.id) }}">{{ csrf_input() }}
+      <input type="hidden" name="fy" value="{{ fy }}">
+      <input type="hidden" name="start_time" value="{{ p.start_time }}">
+      <input type="hidden" name="location" value="{{ p.location }}">
+      <div class="card-h"><h2>候補日（{{ preview|length }}件）</h2><span class="small muted">日付は個別に変更できます。祝日・行事と重なる日は調整してください。</span></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th style="width:2rem"><input type="checkbox" data-check-all="pick" checked aria-label="全選択"></th><th>開催日</th><th>曜日</th><th></th></tr></thead>
+        <tbody>
+        {% for row in preview %}
+        <tr><td><input type="checkbox" name="pick" value="{{ loop.index0 }}" {{ 'checked' if not row.dup }} aria-label="作成する"></td>
+          <td><input type="date" name="date_{{ loop.index0 }}" value="{{ row.date.isoformat() }}" style="max-width:11rem"></td>
+          <td>{{ row.date|weekday }}曜</td>
+          <td>{% if row.dup %}<span class="badge b-warn">同じ月に登録済みの会議あり</span>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-f split"><span class="small muted">{{ p.start_time }}〜／{{ p.location or '場所未定' }}</span>
+        <button class="btn btn-primary" type="submit">{{ icon('check') }}チェックした日程で会議を登録</button></div>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><h2>{{ fy }}年度に登録済み（{{ existing|length }}件）</h2></div>
+      <ul class="list">
+        {% for mt in existing %}
+        <li><div class="grow"><a href="{{ url('/meetings/%d' % mt.id) }}">{{ mt.date|date }}</a><div class="meta">{{ ('第%d回' % mt.seq) if mt.seq }} {{ mt.start_time|time }}</div></div>{{ m.meeting_status(mt.status) }}</li>
+        {% else %}<li class="muted">まだありません</li>{% endfor %}
+      </ul>
+      {% if existing %}
+      <div class="card-f"><form method="post" action="{{ url('/committees/%d/renumber' % c.id) }}">{{ csrf_input() }}<input type="hidden" name="fy" value="{{ fy }}">
+        <button class="btn btn-sm" type="submit">回数（第◯回）を振り直す</button></form></div>
+      {% endif %}
+    </section>
+    <div class="notice-box">
+      年度：{{ fy_start|date }}〜{{ fy_end|date }}<br>
+      {% if c.required_per_year %}この委員会の年間必要開催回数は <strong>{{ c.required_per_year }} 回</strong>です。{% endif %}
+      作成した予定は「会議・議事録」から個別に変更・中止できます。
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}操作ログ{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ icon('list') }}操作ログ</h1><div class="sub">{{ total }} 件。誰が・いつ・何をしたかを記録しています（監査・情報セキュリティ対策の証跡）。</div></div>
+  <div class="actions"><a class="btn" href="{{ url('/admin/logs.csv') }}">{{ icon('download') }}CSV</a></div></div>
+<form class="filters" method="get">
+  <select name="action" data-autosubmit aria-label="操作"><option value="">すべての操作</option>{% for a in actions %}<option {{ 'selected' if a == action }}>{{ a }}</option>{% endfor %}</select>
+  <input class="grow" type="search" name="q" value="{{ q }}" placeholder="職員名・内容で検索">
+  <button class="btn" type="submit">{{ icon('search') }}</button>
+</form>
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>日時</th><th>職員</th><th>操作</th><th>内容</th><th class="hide-sm">IP</th></tr></thead>
+    <tbody>{% for l in logs %}
+      <tr><td class="nowrap small">{{ l.created_at|datetime }}</td><td class="small">{{ l.staff_name or '—' }}</td>
+        <td><span class="badge {{ 'b-ng' if '失敗' in l.action or '削除' in l.action else ('b-brand' if '承認' in l.action else '') }}">{{ l.action }}</span></td>
+        <td class="small">{{ l.detail }}</td><td class="small faint hide-sm">{{ l.ip }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ ui.empty('ログはありません') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{{ ui.pager(page, pages, url('/admin/logs', q=q, action=action)) }}
+{% endblock %}

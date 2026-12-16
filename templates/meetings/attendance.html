@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}出席の記録 - {{ m.display_title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/meetings') }}">会議・議事録</a><a href="{{ url('/meetings/%d' % m.id) }}">{{ m.display_title }}</a><span>出席</span></div>
+<div class="page-head">
+  <div><h1>{{ icon('users') }}出席の記録</h1><div class="sub">{{ m.committee.name }}　{{ m.date|date }} {{ m.start_time|time }}　（{{ m.date|date('short') }}時点で在任中の委員を表示）</div></div>
+  <div class="actions"><span class="badge b-brand" style="font-size:.9rem">委員の出席：<span id="att-count">-</span></span></div>
+</div>
+
+<form method="post">{{ csrf_input() }}
+<section class="card">
+  <div class="card-h">
+    <h2>委員</h2>
+    <div class="actions"><span class="small muted">一括：</span>
+      <button type="button" class="btn btn-sm" data-att-all="出席">全員出席</button>
+      <button type="button" class="btn btn-sm" data-att-all="欠席">全員欠席</button></div>
+  </div>
+  <div class="table-wrap"><table class="table att-table">
+    <thead><tr><th>氏名</th><th>役割</th><th>出欠</th><th>代理出席者</th><th class="hide-sm">備考</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% set cur = r.att.status if r.att else '' %}
+    <tr class="att-row" data-member="{{ '1' if r.member else '0' }}">
+      <td><strong>{{ r.staff.name }}</strong><div class="small muted">{{ r.staff.dept_name }}</div>
+        <input type="hidden" name="role_{{ r.staff.id }}" value="{{ r.role if r.member else '' }}"></td>
+      <td><span class="badge">{{ r.role }}</span></td>
+      <td><div class="att-opts" role="radiogroup" aria-label="{{ r.staff.name }}の出欠">
+        {% for st in statuses %}<label><input type="radio" name="status_{{ r.staff.id }}" value="{{ st }}" {{ 'checked' if cur == st }}><span>{{ st }}</span></label>{% endfor %}
+      </div></td>
+      <td><input type="text" name="proxy_{{ r.staff.id }}" value="{{ r.att.proxy_name if r.att else '' }}" placeholder="代理者名" style="min-width:7rem"></td>
+      <td class="hide-sm"><input type="text" name="note_{{ r.staff.id }}" value="{{ r.att.note if r.att else '' }}"></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">この日付時点で在任中の委員がいません。委員名簿の任期を確認してください。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <div class="card-h"><h2>陪席者・オブザーバー（委員以外）</h2></div>
+  {% if guests %}
+  <div class="table-wrap"><table class="table att-table">
+    <tbody>
+    {% for g in guests %}
+    <tr><td><strong>{{ g.guest_name }}</strong></td>
+      <td><select name="gstatus_{{ g.id }}" style="max-width:9rem">{% for st in statuses %}<option {{ 'selected' if g.status == st }}>{{ st }}</option>{% endfor %}</select></td>
+      <td><input type="text" name="gnote_{{ g.id }}" value="{{ g.note }}" placeholder="所属など"></td>
+      <td class="actions-cell"><label class="check small"><input type="checkbox" name="gdelete_{{ g.id }}" value="1">削除</label></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <div class="card-b">
+    <div class="form">
+      <div class="field"><label>職員から追加</label><select name="extra_staff_id"><option value="">（選択）</option>
+        {% for s in staff_list %}<option value="{{ s.id }}">{{ s.name }}（{{ s.dept_name }}）</option>{% endfor %}</select></div>
+      <div class="field"><label>備考</label><input type="text" name="extra_note" placeholder="例）説明のため陪席"></div>
+      <div class="field"><label>院外の方など（氏名）</label><input type="text" name="guest_name" placeholder="例）○○薬品 MR"></div>
+      <div class="field"><label>所属など</label><input type="text" name="guest_note"></div>
+    </div>
+  </div>
+</section>
+
+<div class="form-actions">
+  {% if m.status == '予定' and m.date <= today %}<label class="check"><input type="checkbox" name="mark_held" value="1" checked>会議の状態を「開催済」にする</label>{% endif %}
+  <a class="btn" href="{{ url('/meetings/%d' % m.id) }}">キャンセル</a>
+  <button class="btn" type="submit" name="stay" value="1">保存して続ける</button>
+  <button class="btn btn-primary" type="submit">{{ icon('check') }}保存</button>
+</div>
+</form>
+{% endblock %}

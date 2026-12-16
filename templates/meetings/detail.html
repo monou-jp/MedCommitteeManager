@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}{{ m.display_title }}{% endblock %}
+{% block content %}
+{% set c = m.committee %}
+<div class="crumbs"><a href="{{ url('/meetings') }}">会議・議事録</a><a href="{{ url('/committees/%d' % c.id) }}">{{ c.name }}</a><span>{{ m.date|date('short') }}</span></div>
+<div class="page-head">
+  <div>
+    <h1>{{ m.display_title }} {{ ui.meeting_status(m.status) }}</h1>
+    <div class="sub">{{ ui.committee_chip(c) }}　{{ icon('calendar') }} {{ m.date|date }} {{ m.start_time|time }}{% if m.end_time %}〜{{ m.end_time|time }}{% endif %}　{{ icon('pin') }} {{ m.location or '場所未定' }}</div>
+  </div>
+  <div class="actions">
+    {% if prev_m %}<a class="btn btn-icon btn-ghost" href="{{ url('/meetings/%d' % prev_m.id) }}" title="前回">{{ icon('left') }}</a>{% endif %}
+    {% if next_m %}<a class="btn btn-icon btn-ghost" href="{{ url('/meetings/%d' % next_m.id) }}" title="次回">{{ icon('right') }}</a>{% endif %}
+    <a class="btn" href="{{ url('/meetings/%d.ics' % m.id) }}" title="Outlook等に追加">{{ icon('calendar') }}予定に追加</a>
+    {% if can_edit %}<a class="btn" href="{{ url('/meetings/%d/edit' % m.id) }}">{{ icon('edit') }}編集</a>{% endif %}
+  </div>
+</div>
+
+{% if can_edit %}
+<div class="card mb"><div class="card-b" style="padding:.7rem 1rem">
+  <div class="split" style="flex-wrap:wrap">
+    <div class="actions">
+      {% if m.status in ('予定', '延期') %}
+        <form method="post" action="{{ url('/meetings/%d/status' % m.id) }}" class="inline">{{ csrf_input() }}<input type="hidden" name="status" value="開催済"><button class="btn btn-ok btn-sm" type="submit">{{ icon('check') }}開催済にする</button></form>
+        <form method="post" action="{{ url('/meetings/%d/notice' % m.id) }}" class="inline" data-confirm="委員全員に開催案内メールを送信します。よろしいですか？">{{ csrf_input() }}<button class="btn btn-sm" type="submit">{{ icon('send') }}開催案内を送信</button></form>
+        <button class="btn btn-sm" data-open="dlg-cancel">{{ icon('x') }}中止・延期</button>
+      {% elif m.status in ('中止',) %}
+        <form method="post" action="{{ url('/meetings/%d/status' % m.id) }}" class="inline">{{ csrf_input() }}<input type="hidden" name="status" value="予定"><button class="btn btn-sm" type="submit">予定に戻す</button></form>
+      {% endif %}
+      <a class="btn btn-sm" href="{{ url('/meetings/%d/attendance' % m.id) }}">{{ icon('users') }}出席を記録</a>
+      <a class="btn btn-sm {{ 'btn-primary' if m.status == '開催済' and not mn }}" href="{{ url('/meetings/%d/minutes' % m.id) }}">{{ icon('file') }}{{ '議事録を作成' if not mn else '議事録' }}</a>
+      <button class="btn btn-sm" data-open="dlg-copy">{{ icon('copy') }}次回を作成</button>
+    </div>
+    <span class="small muted">{% if m.notice_sent_at %}開催案内：{{ m.notice_sent_at|datetime }} 送信{% else %}開催案内：未送信{% endif %}</span>
+  </div>
+</div></div>
+{% endif %}
+
+<div class="grid g-main">
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('list') }}議題</h2></div>
+      <div class="card-b prose">{% if m.agenda %}{{ m.agenda|markup }}{% else %}<p class="muted">議題は登録されていません。</p>{% endif %}
+        {% if m.notes %}<div class="notice-box mt">{{ m.notes|nl2br }}</div>{% endif %}</div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('file') }}議事録</h2>{{ ui.minutes_badge(mn) }}</div>
+      <div class="card-b">
+        {% if mn and can_see_minutes %}
+          <div class="small muted mb">第{{ mn.revision }}版・最終更新 {{ mn.updated_at|datetime }}（{{ mn.updated_by.name if mn.updated_by }}）{% if mn.approved_at %}・承認 {{ mn.approved_at|datetime }}（{{ mn.approved_by.name if mn.approved_by }}）{% endif %}</div>
+          {% if mn.status == 'returned' %}<div class="alert alert-danger">{{ icon('alert') }}<div><strong>差戻しコメント：</strong>{{ mn.return_comment }}</div></div>{% endif %}
+          <div class="actions">
+            <a class="btn btn-sm" href="{{ url('/meetings/%d/minutes' % m.id) }}">{{ icon('eye') }}開く</a>
+            <a class="btn btn-sm" href="{{ url('/meetings/%d/minutes/print' % m.id) }}">{{ icon('printer') }}印刷用</a>
+          </div>
+        {% elif mn %}
+          <p class="muted">議事録は作成中です。承認後に閲覧できます。</p>
+        {% else %}
+          <p class="muted">{{ '議事録はまだ作成されていません。' }}{% if can_edit %}議題と委員会のテンプレートから下書きを自動作成できます。{% endif %}</p>
+          {% if can_edit %}<a class="btn btn-primary btn-sm" href="{{ url('/meetings/%d/minutes' % m.id) }}">{{ icon('edit') }}議事録を作成</a>{% endif %}
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('gavel') }}決定事項</h2>{% if can_edit %}<button class="btn btn-sm" data-open="dlg-decision">{{ icon('plus') }}追加</button>{% endif %}</div>
+      {% if decisions %}
+      <ol class="list" style="list-style:none">
+        {% for d in decisions %}
+        <li><span class="badge b-brand">{{ loop.index }}</span><div class="grow">{{ d.content|nl2br }}</div>
+          {% if can_edit %}<button class="btn btn-sm btn-ghost btn-icon" data-open="dlg-decision-edit" data-action="{{ url('/decisions/%d/edit' % d.id) }}" data-fill-content="{{ d.content }}" title="編集">{{ icon('edit') }}</button>{% endif %}</li>
+        {% endfor %}
+      </ol>
+      {% else %}{{ ui.empty('決定事項は登録されていません', 'gavel') }}{% endif %}
+      {% if tasks %}
+      <div class="card-f">
+        <div class="label">この会議から発生したタスク</div>
+        <ul class="list" style="margin:0 -1.1rem -.7rem">
+          {% for t in tasks %}<li><div class="grow"><a href="{{ url('/tasks/%d' % t.id) }}">{{ t.title }}</a><div class="meta">{{ t.assignee.name if t.assignee else t.assignee_note or '担当未設定' }}</div></div>{{ ui.due(t) }} {{ ui.task_status(t.status) }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('users') }}出席</h2>{% if can_edit %}<a class="small" href="{{ url('/meetings/%d/attendance' % m.id) }}">記録・編集</a>{% endif %}</div>
+      <div class="card-b">
+        {% if summary.recorded %}
+          <div class="split"><span>委員の出席</span><strong class="num">{{ summary.member_attended }} / {{ summary.members }} 名{% if summary.rate is not none %}（{{ '%.0f' % summary.rate }}%）{% endif %}</strong></div>
+          {% if summary.rate is not none %}<div class="bar {{ 'ok' if summary.rate > 50 else 'ng' }}" style="margin:.4rem 0 .8rem"><span style="width:{{ summary.rate }}%"></span></div>
+          <div class="small {{ 'muted' if summary.rate > 50 else '' }}" style="margin-bottom:.6rem">{% if summary.rate > 50 %}過半数の出席があります。{% else %}<span style="color:var(--ng)">委員の過半数に達していません。</span>{% endif %}</div>{% endif %}
+          <dl class="dl">
+            {% for st, lst in groups|dictsort %}
+            <dt>{{ st }}（{{ lst|length }}）</dt><dd class="small">{% for a in lst %}{{ a.display_name }}{% if a.proxy_name %}（代理：{{ a.proxy_name }}）{% endif %}{% if not a.staff_id or not a.member_role %}<span class="faint">［陪席］</span>{% endif %}{{ '、' if not loop.last }}{% endfor %}</dd>
+            {% endfor %}
+          </dl>
+        {% else %}
+          <p class="muted small">出席はまだ記録されていません。</p>
+          {% if can_edit and m.status != '中止' %}<a class="btn btn-sm" href="{{ url('/meetings/%d/attendance' % m.id) }}">{{ icon('check') }}出席を記録</a>{% endif %}
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('clip') }}配布資料</h2>{% if can_edit %}<button class="btn btn-sm" data-open="dlg-upload">{{ icon('upload') }}追加</button>{% endif %}</div>
+      {% if docs %}
+      <ul class="list">
+        {% for d in docs %}
+        <li><div class="grow"><a href="{{ url('/documents/%d' % d.id) }}" target="_blank" rel="noopener">{{ d.original_name }}</a><div class="meta">{{ d.size|filesize }}・{{ d.uploaded_at|datetime }}・{{ d.uploaded_by.name if d.uploaded_by }}</div></div>
+          <a class="btn btn-sm btn-ghost btn-icon" href="{{ url('/documents/%d' % d.id, dl=1) }}" title="ダウンロード">{{ icon('download') }}</a>
+          {% if can_edit %}<form method="post" action="{{ url('/documents/%d/delete' % d.id) }}" class="inline" data-confirm="「{{ d.original_name }}」を削除しますか？">{{ csrf_input() }}<button class="btn btn-sm btn-ghost btn-icon" type="submit" title="削除">{{ icon('trash') }}</button></form>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ ui.empty('資料はありません', 'clip') }}{% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('info') }}詳細</h2></div>
+      <div class="card-b"><dl class="dl">
+        <dt>回</dt><dd>{{ ('第%d回（年度内）' % m.seq) if m.seq else '—' }}</dd>
+        <dt>司会</dt><dd>{{ m.facilitator.name if m.facilitator else '—' }}</dd>
+        <dt>記録</dt><dd>{{ m.recorder.name if m.recorder else '—' }}</dd>
+        <dt>登録</dt><dd class="small">{{ m.created_at|datetime }} {{ m.created_by.name if m.created_by }}</dd>
+      </dl></div>
+      {% if can_edit %}
+      <div class="card-f right"><form method="post" action="{{ url('/meetings/%d/delete' % m.id) }}" data-confirm="この会議と、出席・議事録・決定事項・資料をすべて削除します。元に戻せません。よろしいですか？">{{ csrf_input() }}<button class="btn btn-sm btn-danger" type="submit">{{ icon('trash') }}会議を削除</button></form></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block dialogs %}
+{% if can_edit %}
+<dialog id="dlg-decision">
+  <form method="post" action="{{ url('/meetings/%d/decisions' % m.id) }}">{{ csrf_input() }}
+    <div class="card-h"><h2>決定事項の追加</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b">
+      <div class="field mb"><label class="req">決定内容</label><textarea name="content" rows="3" required></textarea></div>
+      <label class="check mb"><input type="checkbox" name="make_task" value="1">この決定事項をタスクとして登録する</label>
+      <div class="form">
+        <div class="field full"><label>タスク名（空欄なら決定内容）</label><input type="text" name="task_title"></div>
+        <div class="field"><label>担当者</label><select name="assignee_id">{{ ui.staff_options(staff_list) }}</select></div>
+        <div class="field"><label>担当部署など</label><input type="text" name="assignee_note" placeholder="例）看護部"></div>
+        <div class="field"><label>期限</label><input type="date" name="due_date"></div>
+        <div class="field"><label>優先度</label><select name="priority">{% for p in priorities %}<option {{ 'selected' if p == '中' }}>{{ p }}</option>{% endfor %}</select></div>
+      </div>
+    </div>
+    <div class="card-f form-actions" style="margin:0"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-primary" type="submit">登録</button></div>
+  </form>
+</dialog>
+<dialog id="dlg-decision-edit">
+  <form method="post" action="">{{ csrf_input() }}
+    <div class="card-h"><h2>決定事項の編集</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b"><textarea name="content" rows="4" required></textarea></div>
+    <div class="card-f split" style="margin:0"><button class="btn btn-danger btn-sm" type="submit" data-delete-action>{{ icon('trash') }}削除</button>
+      <span class="actions"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-primary" type="submit">保存</button></span></div>
+  </form>
+</dialog>
+<dialog id="dlg-upload">
+  <form method="post" action="{{ url('/meetings/%d/documents' % m.id) }}" enctype="multipart/form-data">{{ csrf_input() }}
+    <div class="card-h"><h2>資料の追加</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b">
+      <input type="file" name="file" multiple required>
+      <div class="help">1ファイル {{ max_mb }}MB まで。形式：{{ allowed_ext }}<br>※ 患者の個人情報を含む資料は院内規程に従って取り扱ってください。</div>
+    </div>
+    <div class="card-f form-actions" style="margin:0"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-primary" type="submit">{{ icon('upload') }}アップロード</button></div>
+  </form>
+</dialog>
+<dialog id="dlg-cancel">
+  <form method="post" action="{{ url('/meetings/%d/status' % m.id) }}">{{ csrf_input() }}
+    <div class="card-h"><h2>中止・延期</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b">
+      <div class="field mb"><label>変更後の状態</label><select name="status"><option>中止</option><option>延期</option></select></div>
+      <label class="check"><input type="checkbox" name="notify" value="1">中止の場合、委員に中止連絡メールを送る</label>
+      <p class="help">延期の場合は、編集画面で新しい日付に変更してから状態を「予定」に戻してください。</p>
+    </div>
+    <div class="card-f form-actions" style="margin:0"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-danger" type="submit">変更する</button></div>
+  </form>
+</dialog>
+<dialog id="dlg-copy">
+  <form method="post" action="{{ url('/meetings/%d/copy' % m.id) }}">{{ csrf_input() }}
+    <div class="card-h"><h2>次回の会議を作成</h2><button type="button" class="btn btn-ghost btn-icon" data-close aria-label="閉じる">{{ icon('x') }}</button></div>
+    <div class="card-b">
+      <p class="small muted">時刻・場所・議題・司会・記録を引き継いで新しい会議を作成します。</p>
+      <div class="field"><label>開催日</label><input type="date" name="date" required></div>
+    </div>
+    <div class="card-f form-actions" style="margin:0"><button type="button" class="btn" data-close>キャンセル</button><button class="btn btn-primary" type="submit">作成</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,54 @@
+{# 共通マクロ #}
+{% macro committee_chip(c) -%}
+<span class="cm"><span class="dot" style="background:{{ c.color }}"></span>{{ c.name }}{% if c.is_confidential %} {{ icon('lock') }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro meeting_status(s) -%}
+{% set cls = {'予定': 'b-info', '開催済': 'b-ok', '中止': '', '延期': 'b-warn'} %}
+<span class="badge {{ cls.get(s, '') }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro minutes_badge(mn) -%}
+{% if not mn %}<span class="badge b-outline">未作成</span>
+{% else %}
+{% set cls = {'draft': '', 'pending': 'b-warn', 'returned': 'b-ng', 'approved': 'b-ok'} %}
+<span class="badge {{ cls.get(mn.status, '') }}">{{ mn.status_label }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro task_status(s) -%}
+{% set cls = {'未着手': '', '対応中': 'b-info', '保留': 'b-warn', '完了': 'b-ok'} %}
+<span class="badge {{ cls.get(s, '') }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro due(t) -%}
+{% if t.due_date %}
+{% set st = t.due_state() %}
+<span class="nowrap {{ 'b-ng badge' if st == 'overdue' else ('b-warn badge' if st == 'soon' else '') }}">{{ t.due_date|date('short') }}{% if st == 'overdue' %} 期限切れ{% endif %}</span>
+{% else %}<span class="faint">—</span>{% endif %}
+{%- endmacro %}
+
+{% macro datebox(d) -%}
+<div class="datebox"><span class="m">{{ d.month }}月</span><span class="d">{{ d.day }}</span><span class="w">{{ d|weekday }}曜</span></div>
+{%- endmacro %}
+
+{% macro staff_options(staff_list, selected=None, empty='（未設定）') -%}
+<option value="">{{ empty }}</option>
+{% for s in staff_list %}<option value="{{ s.id }}" {{ 'selected' if selected and selected == s.id }}>{{ s.name }}{% if s.dept_name %}（{{ s.dept_name }}）{% endif %}</option>{% endfor %}
+{%- endmacro %}
+
+{% macro empty(text, ic='info') -%}
+<div class="empty">{{ icon(ic) }}{{ text }}</div>
+{%- endmacro %}
+
+{% macro pager(page, pages, base_url) -%}
+{% if pages > 1 %}
+<nav class="pager">
+{% for p in range(1, pages + 1) %}
+  {% if p == page %}<span class="on">{{ p }}</span>
+  {% elif p <= 2 or p > pages - 2 or (p - page)|abs <= 2 %}<a href="{{ base_url }}{{ '&' if '?' in base_url else '?' }}page={{ p }}">{{ p }}</a>
+  {% elif (p - page)|abs == 3 %}<span>…</span>{% endif %}
+{% endfor %}
+</nav>
+{% endif %}
+{%- endmacro %}

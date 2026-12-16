@@ -1,0 +1,23 @@
+{% import "macros.html" as m with context %}
+<div class="crumbs"><a href="{{ url('/committees') }}">委員会</a><span>{{ c.name }}</span></div>
+<div class="page-head">
+  <div>
+    <h1><span class="dot" style="background:{{ c.color }};width:.8em;height:.8em"></span>{{ c.name }}
+      <span class="badge b-outline">{{ c.category }}</span>
+      {% if c.is_confidential %}<span class="badge">{{ icon('lock') }}非公開</span>{% endif %}
+      {% if not c.is_active %}<span class="badge">廃止</span>{% endif %}</h1>
+  </div>
+  <div class="actions">
+    {% if current_user.can_edit(c) %}
+    <a class="btn" href="{{ url('/meetings/new', committee=c.id) }}">{{ icon('plus') }}会議を登録</a>
+    <a class="btn" href="{{ url('/committees/%d/edit' % c.id) }}">{{ icon('edit') }}編集</a>
+    {% endif %}
+  </div>
+</div>
+<nav class="tabs">
+  <a href="{{ url('/committees/%d' % c.id) }}" class="{{ 'on' if tab == 'overview' }}">概要・会議</a>
+  <a href="{{ url('/committees/%d/members' % c.id) }}" class="{{ 'on' if tab == 'members' }}">委員名簿・任期</a>
+  {% if current_user.can_edit(c) %}<a href="{{ url('/committees/%d/plan' % c.id) }}" class="{{ 'on' if tab == 'plan' }}">年間開催計画</a>{% endif %}
+  <a href="{{ url('/reports/attendance', committee=c.id) }}">出席状況</a>
+  <a href="{{ url('/tasks', committee=c.id) }}">タスク</a>
+</nav>

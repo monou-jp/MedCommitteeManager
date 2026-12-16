@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}職員・アカウント{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('user') }}職員・アカウント</h1><div class="sub">委員・担当者として選べる職員の一覧です。ユーザーIDを設定した職員はログインできます。</div></div>
+  <div class="actions">
+    <a class="btn" href="{{ url('/departments') }}">{{ icon('building') }}部署</a>
+    <a class="btn" href="{{ url('/staff/import') }}">{{ icon('import') }}CSV一括登録</a>
+    <a class="btn" href="{{ url('/staff.csv') }}">{{ icon('download') }}CSV</a>
+    <a class="btn btn-primary" href="{{ url('/staff/new') }}">{{ icon('plus') }}職員を追加</a>
+  </div>
+</div>
+<form class="filters" method="get">
+  <div class="seg">
+    {% for v, l in [('active', '在職'), ('login', 'ログイン可'), ('inactive', '退職・無効'), ('all', 'すべて')] %}
+    <a href="{{ url('/staff', show=v, dept=dept, q=q) }}" class="{{ 'on' if show == v }}">{{ l }}</a>{% endfor %}
+  </div>
+  <input type="hidden" name="show" value="{{ show }}">
+  <select name="dept" data-autosubmit aria-label="部署"><option value="">すべての部署</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if dept == d.id|string }}>{{ d.name }}</option>{% endfor %}</select>
+  <input class="grow" type="search" name="q" value="{{ q }}" placeholder="氏名・ふりがな・職種・メールで検索">
+  <button class="btn" type="submit">{{ icon('search') }}</button>
+</form>
+<section class="card">
+  {% if staff %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>氏名</th><th>部署</th><th class="hide-sm">職種・役職</th><th>委員会</th><th>ログイン</th><th></th></tr></thead>
+    <tbody>
+    {% for s in staff %}
+    <tr class="{{ 'row-done' if not s.is_active }}">
+      <td class="title-cell"><a href="{{ url('/staff/%d' % s.id) }}">{{ s.name }}</a><div class="small faint">{{ s.kana }}</div></td>
+      <td class="small">{{ s.dept_name or '—' }}</td>
+      <td class="small hide-sm">{{ s.job_type }}{% if s.position %}<div class="muted">{{ s.position }}</div>{% endif %}</td>
+      <td class="num">{{ counts.get(s.id, 0) or '—' }}</td>
+      <td>{% if s.username %}<span class="badge {{ 'b-ng' if s.role == 'admin' else ('b-info' if s.role == 'manager' else 'b-ok') }}">{{ s.role_label }}</span><div class="small muted">{{ s.username }}</div>{% else %}<span class="faint small">なし</span>{% endif %}{% if s.locked_until %} <span class="badge b-ng">ロック</span>{% endif %}</td>
+      <td class="actions-cell"><a class="btn btn-sm btn-ghost" href="{{ url('/staff/%d/edit' % s.id) }}">{{ icon('edit') }}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ ui.empty('該当する職員はいません', 'user') }}{% endif %}
+</section>
+{% endblock %}

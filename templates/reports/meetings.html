@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}開催実績 {{ fy }}年度{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('chart') }}委員会 開催実績表（{{ fy }}年度）</h1>
+    <div class="sub">{{ facility }}　{{ fy_start|date }} 〜 {{ fy_end|date }}　／　作成日 {{ today|date }}</div></div>
+  <div class="actions">
+    <form method="get" class="inline"><select name="fy" data-autosubmit aria-label="年度">{% for y in fys %}<option value="{{ y }}" {{ 'selected' if y == fy }}>{{ y }}年度</option>{% endfor %}</select></form>
+    <a class="btn" href="{{ url('/reports/meetings.csv', fy=fy) }}">{{ icon('download') }}CSV</a>
+    <button class="btn btn-primary" type="button" data-print>{{ icon('printer') }}印刷</button>
+  </div>
+</div>
+
+<div class="grid g-4 mb">
+  <div class="stat"><div class="label">対象委員会</div><div class="value">{{ rows|length }}</div></div>
+  <div class="stat"><div class="label">開催済み会議</div><div class="value">{{ held_total }}<small>回</small></div></div>
+  <div class="stat"><div class="label">議事録 承認済</div><div class="value">{{ approved_total }}<small>/ {{ held_total }}</small></div></div>
+  {% set ng = rows|selectattr('state', 'in', ['ng', 'warn'])|list %}
+  <div class="stat {{ 'is-ng' if ng }}"><div class="label">回数に注意が必要</div><div class="value">{{ ng|length }}<small>委員会</small></div></div>
+</div>
+
+<section class="card">
+  <div class="card-h"><h2>月別開催状況</h2><span class="small muted"><span class="mk mk-held">●</span>開催済　<span class="mk mk-plan">○</span>予定　<span class="mk mk-late">！</span>予定日を過ぎて未更新　<span class="mk mk-cancel">×</span>中止　△ 延期</span></div>
+  <div class="card-b table-wrap">
+    <table class="matrix">
+      <thead><tr><th style="text-align:left">委員会</th>{% for (y, mo) in months %}<th>{{ mo }}月</th>{% endfor %}<th>開催</th><th>必要</th><th>判定</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="name"><a href="{{ url('/committees/%d' % r.committee.id) }}">{{ ui.committee_chip(r.committee) }}</a></td>
+        {% for cell in r.cells %}{% set ym = months[loop.index0] %}
+        <td class="{{ 'cur' if ym[0] == today.year and ym[1] == today.month }}">
+          {% for mt in cell %}
+            {% if mt.status == '開催済' %}<a class="mk mk-held" href="{{ url('/meetings/%d' % mt.id) }}" title="{{ mt.date|date }} 開催">●</a>
+            {% elif mt.status == '中止' %}<a class="mk mk-cancel" href="{{ url('/meetings/%d' % mt.id) }}" title="{{ mt.date|date }} 中止">×</a>
+            {% elif mt.status == '延期' %}<a class="mk mk-plan" href="{{ url('/meetings/%d' % mt.id) }}" title="{{ mt.date|date }} 延期">△</a>
+            {% elif mt.date < today %}<a class="mk mk-late" href="{{ url('/meetings/%d' % mt.id) }}" title="{{ mt.date|date }} 予定のまま（状態を更新してください）">！</a>
+            {% else %}<a class="mk mk-plan" href="{{ url('/meetings/%d' % mt.id) }}" title="{{ mt.date|date }} 予定">○</a>{% endif %}
+          {% endfor %}
+        </td>
+        {% endfor %}
+        <td class="num"><strong>{{ r.held }}</strong></td>
+        <td class="num">{{ r.required or '随時' }}</td>
+        <td>{% if r.state == 'ok' %}<span class="badge b-ok">達成</span>{% elif r.state == 'ng' %}<span class="badge b-ng">不足</span>{% elif r.state == 'warn' %}<span class="badge b-warn">遅れ</span>{% elif r.state == 'track' %}<span class="badge b-info">順調</span>{% else %}<span class="faint">—</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-f small muted">「不足」＝登録済みの予定をすべて開催しても必要回数に届かない／「遅れ」＝年度の経過に対して開催回数が少ない。必要回数は各委員会の設定値です。施設基準・通知の要件は最新の情報をご確認ください。</div>
+</section>
+
+{% if task_stats %}
+<section class="card">
+  <div class="card-h"><h2>タスクの進捗（全期間）</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>委員会</th><th>件数</th><th>完了</th><th>期限切れ</th><th style="width:35%">完了率</th></tr></thead>
+    <tbody>{% for s in task_stats %}
+      <tr><td>{{ ui.committee_chip(s.committee) }}</td><td class="num">{{ s.total }}</td><td class="num">{{ s.done }}</td>
+        <td class="num">{% if s.overdue %}<span class="badge b-ng">{{ s.overdue }}</span>{% else %}0{% endif %}</td>
+        <td><div class="split gap-s"><div class="bar ok" style="flex:1"><span style="width:{{ s.rate }}%"></span></div><span class="small num">{{ '%.0f' % s.rate }}%</span></div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}議事録の履歴{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/meetings/%d' % m.id) }}">{{ m.display_title }}</a><a href="{{ url('/meetings/%d/minutes' % m.id) }}">議事録</a><span>履歴</span></div>
+<div class="page-head"><div><h1>{{ icon('history') }}{{ h.action }}（第{{ h.revision }}版）</h1>
+  <div class="sub">{{ h.created_at|datetime }}　{{ h.staff.name if h.staff }}{% if h.comment %}　コメント：{{ h.comment }}{% endif %}</div></div></div>
+<div class="grid g-2">
+  <section class="card">
+    <div class="card-h"><h2>前の版からの変更</h2></div>
+    <div class="card-b">
+      {% if diff %}
+      <pre class="code" style="white-space:pre-wrap;font-size:.82rem;line-height:1.6">{% for line in diff %}{% if line.startswith('+') %}<span style="background:#e5f4ec;display:block">{{ line }}</span>{% elif line.startswith('-') %}<span style="background:#fdecea;display:block">{{ line }}</span>{% elif line.startswith('@@') %}<span class="faint" style="display:block">…</span>{% else %}<span style="display:block">{{ line }}</span>{% endif %}{% endfor %}</pre>
+      {% else %}<p class="muted">本文の変更はありません（状態の変更のみ）。</p>{% endif %}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>この版の本文</h2></div>
+    <div class="card-b prose">{{ h.body|markup }}</div>
+  </section>
+</div>
+{% endblock %}

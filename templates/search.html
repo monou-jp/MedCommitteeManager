@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}検索{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ icon('search') }}検索結果</h1>
+  <div class="sub">{% if q %}「{{ q }}」の検索結果：{{ total }} 件（閲覧権限のある委員会のみ）{% else %}キーワードを入力してください（スペース区切りで AND 検索）{% endif %}</div></div></div>
+
+{% if q %}
+{% if results.committees %}
+<section class="card"><div class="card-h"><h2>委員会（{{ results.committees|length }}）</h2></div>
+<ul class="list">{% for c in results.committees %}<li><div class="grow"><a href="{{ url('/committees/%d' % c.id) }}">{{ m.committee_chip(c) }}</a><div class="meta">{{ c.description|truncate(80) }}</div></div></li>{% endfor %}</ul></section>
+{% endif %}
+{% if results.meetings %}
+<section class="card"><div class="card-h"><h2>会議（{{ results.meetings|length }}）</h2></div>
+<ul class="list">{% for mt in results.meetings %}<li><div class="grow"><a href="{{ url('/meetings/%d' % mt.id) }}"><strong>{{ mt.display_title }}</strong></a><div class="meta">{{ mt.date|date }}・{{ mt.location }}</div></div>{{ m.meeting_status(mt.status) }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% if results.minutes %}
+<section class="card"><div class="card-h"><h2>議事録（{{ results.minutes|length }}）</h2></div>
+<ul class="list">{% for mn in results.minutes %}
+{% if mn.status == 'approved' or current_user.can_edit(mn.meeting.committee) or current_user.can_approve(mn.meeting.committee) %}
+<li><div class="grow"><a href="{{ url('/meetings/%d/minutes' % mn.meeting.id) }}"><strong>{{ mn.meeting.display_title }}</strong></a>
+<div class="meta">{{ mn.meeting.date|date }}</div><div class="small">{{ mn.snippet }}</div></div>{{ m.minutes_badge(mn) }}</li>
+{% endif %}
+{% endfor %}</ul></section>
+{% endif %}
+{% if results.tasks %}
+<section class="card"><div class="card-h"><h2>タスク（{{ results.tasks|length }}）</h2></div>
+<ul class="list">{% for t in results.tasks %}<li><div class="grow"><a href="{{ url('/tasks/%d' % t.id) }}"><strong>{{ t.title }}</strong></a><div class="meta">{{ t.committee.name }}・{{ t.assignee.name if t.assignee else '担当未設定' }}</div></div>{{ m.task_status(t.status) }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% if not total %}<div class="card">{{ m.empty('該当するデータは見つかりませんでした', 'search') }}</div>{% endif %}
+{% endif %}
+{% endblock %}

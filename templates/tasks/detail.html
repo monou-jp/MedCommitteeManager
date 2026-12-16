@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url('/tasks') }}">タスク</a><span>{{ t.title }}</span></div>
+<div class="page-head">
+  <div><h1>{{ t.title }} {{ ui.task_status(t.status) }}</h1><div class="sub">{{ ui.committee_chip(t.committee) }}</div></div>
+  <div class="actions">{% if can_edit %}<a class="btn" href="{{ url('/tasks/%d/edit' % t.id) }}">{{ icon('edit') }}編集</a>{% endif %}</div>
+</div>
+<div class="grid g-main">
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('info') }}内容</h2></div>
+      <div class="card-b">
+        <div class="mb">{{ t.detail|nl2br or '（内容の記載なし）' }}</div>
+        <dl class="dl">
+          <dt>担当者</dt><dd>{{ t.assignee.name if t.assignee else '未設定' }}{% if t.assignee_note %}（{{ t.assignee_note }}）{% endif %}</dd>
+          <dt>期限</dt><dd>{{ ui.due(t) }}</dd>
+          <dt>優先度</dt><dd>{{ t.priority }}</dd>
+          <dt>発生元</dt><dd>{% if t.meeting %}<a href="{{ url('/meetings/%d' % t.meeting.id) }}">{{ t.meeting.display_title }}（{{ t.meeting.date|date('short') }}）</a>{% else %}—{% endif %}</dd>
+          <dt>登録</dt><dd class="small">{{ t.created_at|datetime }} {{ t.created_by.name if t.created_by }}</dd>
+          {% if t.completed_at %}<dt>完了</dt><dd class="small">{{ t.completed_at|datetime }}</dd>{% endif %}
+        </dl>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>{{ icon('history') }}進捗メモ</h2></div>
+      <div class="card-b">{% if t.progress_note %}<div style="white-space:pre-wrap">{{ t.progress_note }}</div>{% else %}<p class="muted">まだ記録はありません。</p>{% endif %}</div>
+    </section>
+  </div>
+  <div class="stack">
+    {% if can_update %}
+    <form method="post" action="{{ url('/tasks/%d/status' % t.id) }}" class="card">{{ csrf_input() }}
+      <input type="hidden" name="append" value="1">
+      <div class="card-h"><h2>{{ icon('edit') }}進捗を更新</h2></div>
+      <div class="card-b">
+        <div class="field mb"><label>状態</label><select name="status">{% for s in statuses %}<option {{ 'selected' if t.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+        <div class="field"><label>進捗メモを追記</label><textarea name="progress_note" rows="3" placeholder="例）各病棟へ周知済み。来週集計予定。"></textarea><div class="help">日付と氏名つきで追記されます。</div></div>
+      </div>
+      <div class="card-f right"><button class="btn btn-primary" type="submit">更新</button></div>
+    </form>
+    {% endif %}
+    {% if can_edit %}
+    <form method="post" action="{{ url('/tasks/%d/delete' % t.id) }}" data-confirm="このタスクを削除しますか？">{{ csrf_input() }}<button class="btn btn-sm btn-danger" type="submit">{{ icon('trash') }}タスクを削除</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

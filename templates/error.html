@@ -1,0 +1,15 @@
+{% extends "base.html" if current_user else "error_plain.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:3rem auto">
+  <div class="card-b center" style="padding:2.5rem 1.5rem">
+    <div class="faint" style="font-size:2.4rem;font-weight:700">{{ code }}</div>
+    <h1>{{ title }}</h1>
+    {% if message %}<p class="muted">{{ message }}</p>{% endif %}
+    <div class="actions" style="justify-content:center;margin-top:1.2rem">
+
+      <a class="btn btn-primary" href="{{ url('/') }}">{{ icon('home') }}ダッシュボードへ</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

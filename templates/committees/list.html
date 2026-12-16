@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}委員会{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('users') }}委員会</h1><div class="sub">{{ fy }}年度の開催状況・委員構成</div></div>
+  <div class="actions">
+    {% if current_user.is_manager %}<a class="btn btn-primary" href="{{ url('/committees/new') }}">{{ icon('plus') }}委員会を追加</a>{% endif %}
+  </div>
+</div>
+<div class="filters">
+  <div class="seg">
+    <a href="{{ url('/committees', category=category) }}" class="{{ 'on' if show != 'all' }}">活動中</a>
+    <a href="{{ url('/committees', show='all', category=category) }}" class="{{ 'on' if show == 'all' }}">廃止含む</a>
+  </div>
+  <div class="seg">
+    <a href="{{ url('/committees', show=show) }}" class="{{ 'on' if not category }}">すべて</a>
+    {% for cat in categories %}<a href="{{ url('/committees', show=show, category=cat) }}" class="{{ 'on' if category == cat }}">{{ cat }}</a>{% endfor %}
+  </div>
+</div>
+
+{% if committees %}
+<div class="grid g-3">
+  {% for c in committees %}
+  {% set r = comp.get(c.id) %}{% set i = info[c.id] %}
+  <article class="card cmt-card" style="--c:{{ c.color }}">
+    <div class="card-b">
+      <div class="split"><span class="badge b-outline">{{ c.category }}</span>
+        <span class="pill-list">{% if c.id in mine %}<span class="badge b-brand">委員</span>{% endif %}{% if c.is_confidential %}<span class="badge">{{ icon('lock') }}非公開</span>{% endif %}{% if not c.is_active %}<span class="badge">廃止</span>{% endif %}</span></div>
+      <h3 style="margin-top:.5rem"><a href="{{ url('/committees/%d' % c.id) }}">{{ c.name }}</a></h3>
+      <p class="desc">{{ c.description or '　' }}</p>
+      <div class="kv"><span class="muted">委員長</span><span>{{ i.chair.name if i.chair else '—' }}</span></div>
+      <div class="kv"><span class="muted">委員数</span><span>{{ i.members }} 名</span></div>
+      <div class="kv"><span class="muted">次回</span><span>{% if i.next %}<a href="{{ url('/meetings/%d' % i.next.id) }}">{{ i.next.date|date('short') }} {{ i.next.start_time|time }}</a>{% else %}<span class="faint">未定</span>{% endif %}</span></div>
+      <div class="kv"><span class="muted">未完了タスク</span><span>{{ i.open_tasks }} 件</span></div>
+      {% if r %}
+      <div style="margin-top:.7rem">
+        <div class="split small"><span>{{ fy }}年度 開催 <strong>{{ r.held }}</strong>{% if r.required %} / {{ r.required }} 回{% else %} 回{% endif %}</span>
+          {% if r.state == 'ok' %}<span class="badge b-ok">達成</span>{% elif r.state == 'ng' %}<span class="badge b-ng">予定不足</span>{% elif r.state == 'warn' %}<span class="badge b-warn">遅れ気味</span>{% elif r.state == 'track' %}<span class="badge b-info">計画どおり</span>{% endif %}</div>
+        {% if r.required %}<div class="bar {{ {'ok':'ok','ng':'ng','warn':'warn'}.get(r.state, '') }}" style="margin-top:.3rem"><span style="width:{{ [r.held * 100 // r.required, 100]|min }}%"></span></div>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ m.empty('委員会が登録されていません', 'users') }}</div>
+{% endif %}
+{% endblock %}

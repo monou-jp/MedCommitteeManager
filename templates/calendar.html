@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}カレンダー{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ icon('calendar') }}{{ first.year }}年{{ first.month }}月</h1></div>
+  <div class="actions">
+    <div class="seg">
+      <a href="{{ url('/calendar', ym=first.strftime('%Y-%m')) }}" class="{{ 'on' if not only_mine }}">すべて</a>
+      <a href="{{ url('/calendar', ym=first.strftime('%Y-%m'), mine=1) }}" class="{{ 'on' if only_mine }}">自分の委員会</a>
+    </div>
+    <a class="btn btn-icon" href="{{ url('/calendar', ym=prev_m.strftime('%Y-%m'), mine='1' if only_mine else '') }}" aria-label="前月">{{ icon('left') }}</a>
+    <a class="btn" href="{{ url('/calendar', mine='1' if only_mine else '') }}">今月</a>
+    <a class="btn btn-icon" href="{{ url('/calendar', ym=next_m.strftime('%Y-%m'), mine='1' if only_mine else '') }}" aria-label="翌月">{{ icon('right') }}</a>
+    <a class="btn" href="{{ url('/profile') }}#ical">{{ icon('link') }}Outlook等に連携</a>
+  </div>
+</div>
+<div class="cal">
+  {% for d in ['日','月','火','水','木','金','土'] %}<div class="dow {{ 'sun' if loop.first }}{{ 'sat' if loop.last }}">{{ d }}</div>{% endfor %}
+  {% for week in weeks %}{% for d in week %}
+  {% set ev = by_day.get(d) %}
+  <div class="day {{ 'out' if d.month != first.month }} {{ 'today' if d == today }} {{ 'sun' if d.weekday() == 6 }} {{ 'sat' if d.weekday() == 5 }}">
+    <span class="n">{{ d.day }}</span>{% if can_create %}<a class="add no-print" href="{{ url('/meetings/new', date=d.isoformat()) }}" title="この日に会議を登録" aria-label="{{ d.month }}月{{ d.day }}日に会議を登録">＋</a>{% endif %}
+    {% if ev %}
+      {% for mt in ev.meetings %}
+      <a class="ev {{ 'cancel' if mt.status == '中止' }}" style="--c:{{ mt.committee.color }}" href="{{ url('/meetings/%d' % mt.id) }}" title="{{ mt.display_title }} {{ mt.start_time|time }} {{ mt.location }}">{{ mt.start_time|time }} {{ mt.committee.name }}</a>
+      {% endfor %}
+      {% for t in ev.tasks %}
+      <a class="ev task" href="{{ url('/tasks/%d' % t.id) }}" title="期限：{{ t.title }}">期限 {{ t.title }}</a>
+      {% endfor %}
+    {% endif %}
+  </div>
+  {% endfor %}{% endfor %}
+</div>
+<p class="small muted mt">色付きの帯は会議、黄色の帯は未完了タスクの期限です。{% if can_create %}日付にマウスを合わせて「＋」を押すと、その日に会議を登録できます。{% endif %}</p>
+{% endblock %}
